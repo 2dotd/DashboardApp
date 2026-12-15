@@ -1,0 +1,11 @@
+{
+  "name": "remote_chidao",
+  "label": "Quản lý chỉ đạo",
+  "exposedModule": "./App",
+  "description": "Nhập chỉ đạo, phân công đơn vị đầu mối và lưu hồ sơ vào SQLite3.",
+  "version": "1.1.0",
+  "owner": "Văn phòng HĐQT",
+  "icon": "📋",
+  "color": "#0f766e",
+  "tags": ["chi-dao", "hdqt", "sqlite3"]
+}

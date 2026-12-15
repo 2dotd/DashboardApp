@@ -8,12 +8,10 @@ services:
       - "3001:80"
     environment:
       REGISTRY_TTL_MS: "30000"
-      # Volume lưu bundle & SQLite3 registry.db của các app con đã publish
       REMOTES_DIR: /srv/remotes
       PUBLIC_BASE_URL: http://localhost:3001
     volumes:
       - remotes_store:/srv/remotes
-      # (tuỳ chọn) cấu hình app con tĩnh, bên cạnh registry/publish
       - ./dashboard/public/remotes.json:/app/dist/remotes.json:ro
     restart: unless-stopped
 
@@ -29,7 +27,17 @@ services:
       REGISTRY_URL: http://dashboard
     restart: "no"
 
+  # Quản lý chỉ đạo: build và push bundle (dist/) thẳng lên dashboard, không public port ra ngoài
+  chi-dao-app:
+    build:
+      context: ./chi-dao-app
+    container_name: chi-dao-app-publisher
+    depends_on:
+      dashboard:
+        condition: service_healthy
+    environment:
+      REGISTRY_URL: http://dashboard
+    restart: "no"
+
 volumes:
-  # Bundle app con & SQLite3 database được lưu ở đây (docker volume, không mất khi
-  # container dashboard bị xoá/tạo lại).
   remotes_store:

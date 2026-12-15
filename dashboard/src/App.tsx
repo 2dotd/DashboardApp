@@ -29,6 +29,12 @@ interface ToastItem {
   level: 'info' | 'success' | 'warning' | 'error';
 }
 
+function readActiveNameFromUrl(): string | null {
+  if (typeof window === 'undefined') return null;
+  const match = window.location.pathname.match(/^\/app\/([^/]+)\/?$/);
+  return match ? decodeURIComponent(match[1]) : null;
+}
+
 export const App: React.FC = () => {
   const [registry, setRegistry] = useState<RemoteAppConfig[]>([]);
   const [statics, setStatics] = useState<RemoteAppConfig[]>([]);
@@ -36,10 +42,24 @@ export const App: React.FC = () => {
   const [hidden] = useState<string[]>(() => loadHiddenNames());
   const [registryError, setRegistryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeName, setActiveName] = useState<string | null>(null);
+  const [activeName, setActiveName] = useState<string | null>(() => readActiveNameFromUrl());
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const knownStatus = useRef<Map<string, string>>(new Map());
   const initialized = useRef(false);
+
+  const openRemote = useCallback((name: string | null) => {
+    setActiveName(name);
+    const targetPath = name ? `/app/${encodeURIComponent(name)}` : '/';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => setActiveName(readActiveNameFromUrl());
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
 
   const notify = useCallback<HostContext['notify']>((message, level = 'info') => {
     const id = Date.now() + Math.random();
@@ -113,10 +133,10 @@ export const App: React.FC = () => {
         .filter((r) => r.name !== activeRemote.name)
         .map((r) => ({ name: r.name, label: r.label, status: r.status })),
       notify,
-      navigate: (name) => setActiveName(name),
+      navigate: (name) => openRemote(name),
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeRemote?.name, activeRemote?.entry, activeRemote?.version, enabledRemotes.map((r) => r.name + r.status).join(), notify]);
+  }, [activeRemote?.name, activeRemote?.entry, activeRemote?.version, enabledRemotes.map((r) => r.name + r.status).join(), notify, openRemote]);
 
   const onlineCount = registry.filter((r) => r.status === 'online').length;
 
@@ -129,14 +149,14 @@ export const App: React.FC = () => {
               variant="ghost"
               size="sm"
               label={`DashboardApp v${HOST_VERSION}`}
-              onClick={() => setActiveName(null)}
+              onClick={() => openRemote(null)}
             />
             {activeRemote && (
               <Button
                 variant="secondary"
                 size="sm"
                 label={`← Danh sách App (${onlineCount}/${remotes.length})`}
-                onClick={() => setActiveName(null)}
+                onClick={() => openRemote(null)}
               />
             )}
           </HStack>
@@ -172,7 +192,7 @@ export const App: React.FC = () => {
             <RemoteManager
               remotes={remotes}
               registryError={registryError}
-              onSelectRemote={setActiveName}
+              onSelectRemote={openRemote}
             />
           </VStack>
         )}

@@ -1,0 +1,55 @@
+export const NGUON_CHI_DAO = [
+  { ma_nguon: 'S01', ten_nguon: 'Hội đồng ALCO' },
+  { ma_nguon: 'S02', ten_nguon: 'Họp kinh doanh định kỳ' },
+  { ma_nguon: 'S03', ten_nguon: 'Ủy ban QLRR' },
+  { ma_nguon: 'S04', ten_nguon: 'HĐ XLTT' },
+  { ma_nguon: 'S05', ten_nguon: 'Ban Quản trị nợ' },
+  { ma_nguon: 'S06', ten_nguon: 'HĐ Mua bán nợ' },
+  { ma_nguon: 'S07', ten_nguon: 'Ủy ban đầu tư' },
+  { ma_nguon: 'S08', ten_nguon: 'Hội đồng khoa học' },
+  { ma_nguon: 'S09', ten_nguon: 'Ủy ban nhân sự' },
+  { ma_nguon: 'S10', ten_nguon: 'Ban phát triển mạng lưới' },
+  { ma_nguon: 'S11', ten_nguon: 'Hội đồng mua sắm' },
+  { ma_nguon: 'S12', ten_nguon: 'UB Chiến lược và chuyển đổi' },
+  { ma_nguon: 'S13', ten_nguon: 'Dự án tái cấu trúc' },
+  { ma_nguon: 'S14', ten_nguon: 'Chỉ đạo trực tiếp' },
+  { ma_nguon: 'S99', ten_nguon: 'Chỉ đạo theo hồ sơ' },
+] as const;
+
+export const NHOM_MUC_TIEU = [
+  { ma_nhom: 'N01', ten_nhom: 'Kinh doanh' },
+  { ma_nhom: 'N02', ten_nhom: 'Tài chính, vốn, thanh khoản' },
+  { ma_nhom: 'N03', ten_nhom: 'Quản lý rủi ro' },
+  { ma_nhom: 'N04', ten_nhom: 'Xử lý nợ' },
+  { ma_nhom: 'N05', ten_nhom: 'Đầu tư' },
+  { ma_nhom: 'N06', ten_nhom: 'Nhân sự và hiệu quả tổ chức' },
+  { ma_nhom: 'N07', ten_nhom: 'Mạng lưới và mua sắm' },
+  { ma_nhom: 'N08', ten_nhom: 'Khách hàng và trải nghiệm' },
+  { ma_nhom: 'N09', ten_nhom: 'Công nghệ, dữ liệu, ANTT' },
+  { ma_nhom: 'N10', ten_nhom: 'Vận hành và chất lượng quy trình' },
+  { ma_nhom: 'N11', ten_nhom: 'Chuyển đổi và tái cấu trúc' },
+  { ma_nhom: 'N12', ten_nhom: 'Tuân thủ, kiểm soát, quản trị công ty' },
+] as const;
+
+export const DON_VI = [
+  { ma_don_vi: 'DV02', ten_don_vi: 'Ban Kiểm toán nội bộ' },
+  { ma_don_vi: 'DV03', ten_don_vi: 'Ban Tổng giám đốc' },
+  { ma_don_vi: 'DV05', ten_don_vi: 'Văn phòng Hội đồng quản trị' },
+  { ma_don_vi: 'DV06', ten_don_vi: 'Văn phòng Quản lý chuyển đổi' },
+  { ma_don_vi: 'DV07', ten_don_vi: 'Ban Pháp chế' },
+  { ma_don_vi: 'DV08', ten_don_vi: 'Văn phòng Ban điều hành' },
+  { ma_don_vi: 'DV10', ten_don_vi: 'Khối Bán lẻ' },
+  { ma_don_vi: 'DV11', ten_don_vi: 'Khối Công nghệ thông tin' },
+  { ma_don_vi: 'DV12', ten_don_vi: 'Khối Doanh nghiệp' },
+  { ma_don_vi: 'DV13', ten_don_vi: 'Khối Nhân sự' },
+  { ma_don_vi: 'DV14', ten_don_vi: 'Khối Quản lý rủi ro' },
+  { ma_don_vi: 'DV15', ten_don_vi: 'Khối Tài chính' },
+  { ma_don_vi: 'DV16', ten_don_vi: 'Khối Thẩm định và Phê duyệt' },
+  { ma_don_vi: 'DV17', ten_don_vi: 'Khối Thị trường tài chính' },
+  { ma_don_vi: 'DV18', ten_don_vi: 'Khối Vận hành' },
+  { ma_don_vi: 'DV19', ten_don_vi: 'Trung tâm Dịch vụ khách hàng' },
+  { ma_don_vi: 'DV23', ten_don_vi: 'Trung tâm Xử lý nợ' },
+  { ma_don_vi: 'DV25', ten_don_vi: 'Ban Quản trị nợ' },
+] as const;
+
+export const MUC_UU_TIEN = ['Mức 1', 'Mức 2', 'Mức 3'] as const;

@@ -37,6 +37,11 @@ mf-stats.json
 # REMOTES_DIR mặc định của dashboard/server/remotesStore.mjs
 .remotes-store/
 .data/
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
 
 # --------------------------------------------------------------- Env / secrets
 .env
