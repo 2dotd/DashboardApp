@@ -1,0 +1,12 @@
+services:
+  dashboard-host:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: dashboard-host-app
+    ports:
+      - "3001:80"
+    volumes:
+      # Mount file cấu hình app con từ bên ngoài vào container (không cần rebuild image khi thêm app con)
+      - ./public/remotes.json:/usr/share/nginx/html/remotes.json:ro
+    restart: unless-stopped

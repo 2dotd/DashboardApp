@@ -1,0 +1,63 @@
+/* Thanh HostBridge — dùng chung tên class giữa các app con (style giống nhau nên không xung đột) */
+.mfb-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 18px;
+  padding: 10px 14px;
+  margin-bottom: 16px;
+  border: 1px solid #334155;
+  border-left-width: 4px;
+  border-radius: 10px;
+  background: rgba(15, 23, 42, 0.7);
+  color: #e2e8f0;
+  font-size: 13px;
+  font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+}
+.mfb-group {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 8px;
+}
+.mfb-k {
+  color: #94a3b8;
+  font-size: 12px;
+}
+.mfb-k::after {
+  content: ':';
+}
+.mfb-code {
+  background: rgba(59, 130, 246, 0.15);
+  color: #93c5fd;
+  padding: 1px 6px;
+  border-radius: 5px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+}
+.mfb-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #94a3b8;
+}
+.mfb-dot-on {
+  background: #22c55e;
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.6);
+}
+.mfb-btn {
+  border: 1px solid #475569;
+  background: #1e293b;
+  color: #e2e8f0;
+  border-radius: 6px;
+  padding: 3px 10px;
+  font-size: 12px;
+  cursor: pointer;
+}
+.mfb-btn:hover:not(:disabled) {
+  background: #334155;
+}
+.mfb-btn:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}

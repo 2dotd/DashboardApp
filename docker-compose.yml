@@ -1,0 +1,55 @@
+services:
+  # Dashboard Host: giao diện + Registry API + host bundle app con đã publish
+  dashboard:
+    build:
+      context: ./dashboard
+    container_name: dashboard-host-app
+    ports:
+      - "3001:80"
+    environment:
+      REGISTRY_TTL_MS: "30000"
+      # Volume lưu bundle các app con đã publish (npm run publish:remote)
+      REMOTES_DIR: /srv/remotes
+      PUBLIC_BASE_URL: http://localhost:3001
+    volumes:
+      - remotes_store:/srv/remotes
+      # (tuỳ chọn) cấu hình app con tĩnh, bên cạnh registry/publish
+      - ./dashboard/public/remotes.json:/app/dist/remotes.json:ro
+    restart: unless-stopped
+
+  # App con AVM — KHÔNG cần chạy container nếu bạn dùng workflow publish:
+  #   cd app-avm && npm run build:publish
+  # Chỉ bật profile "standalone" khi muốn thử cơ chế tự đăng ký + heartbeat:
+  #   docker compose --profile standalone up -d
+  app-avm:
+    profiles: ["standalone"]
+    build:
+      context: ./app-avm
+    container_name: avm-remote-app
+    ports:
+      - "3002:80"
+    environment:
+      REGISTRY_URL: http://dashboard          # gọi registry qua mạng nội bộ docker
+      PUBLIC_URL: http://localhost:3002       # URL trình duyệt dùng để tải mf-manifest.json
+      HEARTBEAT_INTERVAL: "10"
+    restart: unless-stopped
+
+  # App con CIC — publish bằng: cd app-cic && npm run build:publish
+  app-cic:
+    profiles: ["standalone"]
+    build:
+      context: ./app-cic
+    container_name: cic-remote-app
+    ports:
+      - "3003:80"
+    environment:
+      REGISTRY_URL: http://dashboard
+      PUBLIC_URL: http://localhost:3003
+      HEARTBEAT_INTERVAL: "10"
+    restart: unless-stopped
+
+volumes:
+  # Bundle app con publish lên được lưu ở đây (docker volume, không mất khi
+  # container dashboard bị xoá/tạo lại). Backup/xem nội dung:
+  #   docker run --rm -v dashboardapp_remotes_store:/srv/remotes alpine ls -R /srv/remotes
+  remotes_store:

@@ -1,0 +1,11 @@
+{
+  "name": "remote_cic",
+  "label": "CIC — Customer Interaction",
+  "exposedModule": "./App",
+  "description": "Hàng đợi hội thoại đa kênh, tải công việc của agent và theo dõi SLA phản hồi.",
+  "version": "1.1.0",
+  "owner": "Customer Care Team",
+  "icon": "💬",
+  "color": "#059669",
+  "tags": ["support", "omnichannel", "sla"]
+}

@@ -1,0 +1,86 @@
+# ============================================================================
+# DashboardApp — monorepo Module Federation (dashboard + app-avm + app-cic)
+#
+# LƯU Ý: pattern KHÔNG bắt đầu bằng "/" sẽ áp dụng cho MỌI thư mục con,
+# nên 1 file này đủ cho cả 3 app. Không cần .gitignore riêng trong
+# dashboard/, app-avm/, app-cic/.
+# ============================================================================
+
+# ---------------------------------------------------------------- Dependencies
+node_modules/
+.pnp
+.pnp.js
+.yarn/cache
+.yarn/unplugged
+
+# ------------------------------------------------------- Build output (mọi app)
+# Cả 3 app đều build ra dist/ (dashboard, app-avm, app-cic)
+dist/
+build/
+out/
+.output/
+.next/
+.nuxt/
+.turbo/
+.rsbuild/
+.cache/
+*.tsbuildinfo
+
+# ------------------------------------------------- Module Federation artifacts
+# Sinh tự động khi `npm run build` (type dùng chung giữa host & remote)
+@mf-types/
+@mf-types.zip
+mf-stats.json
+
+# -------------------------------- Bundle app con đã publish (chỉ khi chạy dev)
+# REMOTES_DIR mặc định của dashboard/server/remotesStore.mjs
+.remotes-store/
+
+# --------------------------------------------------------------- Env / secrets
+.env
+.env.*
+!.env.example
+!.env.local.example
+
+# ------------------------------------------------------------------------ Logs
+*.log
+logs/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+# ------------------------------------------------------- Test / coverage
+coverage/
+.nyc_output/
+playwright-report/
+test-results/
+blob-report/
+.storybook-out/
+
+# --------------------------------------------------------- Cache & file tạm
+*.local
+*.tmp
+*.temp
+tmp/
+temp/
+*.tgz
+*.tar
+*.tar.gz
+*.zip
+
+# ------------------------------------------------------------ OS / Editor
+.DS_Store
+.AppleDouble
+Thumbs.db
+desktop.ini
+.idea/
+.vscode/
+*.swp
+*.swo
+*~
+
+# ------------------------------------------------------ Docker (local override)
+# docker-compose.override.yml chứa cấu hình riêng từng máy -> không commit
+docker-compose.override.yml
