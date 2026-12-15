@@ -20,7 +20,19 @@ export default defineConfig({
   output: {
     assetPrefix: 'auto',
   },
+  tools: {
+    rspack: {
+      module: {
+        rules: [
+          {
+            test: /\.(wasm|db)$/,
+            type: 'asset/resource',
+          },
+        ],
+      },
+    },
+  },
   html: {
-    title: 'AVM — Asset & Vulnerability Management',
+    title: 'Agent App — Module Federation Remote',
   },
 });

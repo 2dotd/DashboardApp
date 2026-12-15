@@ -21,6 +21,12 @@ import {
   removeBundle,
   saveBundle,
 } from './remotesStore.mjs';
+import {
+  deleteRemoteRecord,
+  getRemoteRecord,
+  listRemoteRecords,
+  upsertRemoteRecord,
+} from './registryDb.mjs';
 
 const TTL_MS = Number(process.env.REGISTRY_TTL_MS ?? 30_000);
 const PURGE_MS = Number(process.env.REGISTRY_PURGE_MS ?? 10 * 60_000);
@@ -29,9 +35,6 @@ const MAX_BODY_BYTES = 64 * 1024;
 const MAX_PUBLISH_BYTES = Number(process.env.PUBLISH_MAX_BYTES ?? 30 * 1024 * 1024);
 const NAME_RE = /^[A-Za-z_][A-Za-z0-9_]*$/;
 const FALLBACK_ORIGIN = (process.env.PUBLIC_BASE_URL ?? 'http://localhost:3001').replace(/\/+$/, '');
-
-/** @type {Map<string, any>} */
-const remotes = new Map();
 
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
@@ -137,8 +140,8 @@ async function loadPublishedBundles() {
 
   for (const bundle of await listBundles()) {
     const name = String(bundle.meta?.name ?? bundle.name);
-    if (!isRemoteName(name) || remotes.has(name)) continue;
-    remotes.set(name, {
+    if (!isRemoteName(name) || getRemoteRecord(name)) continue;
+    upsertRemoteRecord({
       ...sanitizeMeta(bundle.meta, name),
       entry: '',
       entryPath: entryPathFor(name),
@@ -153,10 +156,10 @@ async function loadPublishedBundles() {
 function snapshot(origin) {
   const now = Date.now();
   const list = [];
-  for (const [name, r] of remotes) {
+  for (const r of listRemoteRecords()) {
     if (!r.persisted && now - r.lastSeen > PURGE_MS) {
-      remotes.delete(name);
-      console.log(`[registry] purged ${name} (no heartbeat for ${Math.round(PURGE_MS / 1000)}s)`);
+      deleteRemoteRecord(r.name);
+      console.log(`[registry] purged ${r.name} (no heartbeat for ${Math.round(PURGE_MS / 1000)}s)`);
       continue;
     }
     list.push({
@@ -203,7 +206,7 @@ export async function handleRegistryRequest(req, res) {
     if (req.method === 'POST' && pathname === '/api/remotes/register') {
       const payload = normalizePayload(await readJsonBody(req));
       const now = Date.now();
-      const existing = remotes.get(payload.name);
+      const existing = getRemoteRecord(payload.name);
       const isNew = !existing || existing.entry !== payload.entry || existing.version !== payload.version;
       const wasOffline = existing && now - existing.lastSeen > TTL_MS;
 
@@ -222,7 +225,7 @@ export async function handleRegistryRequest(req, res) {
         registeredAt: isNew ? now : existing.registeredAt,
         lastSeen: now,
       };
-      remotes.set(payload.name, record);
+      upsertRemoteRecord(record);
 
       if (isNew) {
         console.log(`[registry] registered ${payload.name}@${payload.version} -> ${payload.entry}`);
@@ -240,7 +243,7 @@ export async function handleRegistryRequest(req, res) {
       await saveBundle(name, files, meta);
 
       const now = Date.now();
-      const existing = remotes.get(name);
+      const existing = getRemoteRecord(name);
       const record = {
         ...meta,
         entry: '',
@@ -249,7 +252,7 @@ export async function handleRegistryRequest(req, res) {
         registeredAt: existing?.registeredAt ?? now,
         lastSeen: now,
       };
-      remotes.set(name, record);
+      upsertRemoteRecord(record);
 
       const entry = `${originOf(req)}${record.entryPath}`;
       console.log(`[registry] published ${name}@${record.version} -> ${entry} (${files.length} files)`);
@@ -266,7 +269,7 @@ export async function handleRegistryRequest(req, res) {
     const match = pathname.match(/^\/api\/remotes\/([A-Za-z_][A-Za-z0-9_]*)$/);
     if (req.method === 'DELETE' && match) {
       const name = match[1];
-      const removed = remotes.delete(name);
+      const removed = deleteRemoteRecord(name);
       const filesRemoved = await removeBundle(name);
       if (removed || filesRemoved) console.log(`[registry] unregistered ${name} (bundle removed: ${filesRemoved})`);
       sendJson(res, removed || filesRemoved ? 200 : 404, { ok: removed || filesRemoved, filesRemoved });

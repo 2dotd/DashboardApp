@@ -36,6 +36,7 @@ mf-stats.json
 # -------------------------------- Bundle app con đã publish (chỉ khi chạy dev)
 # REMOTES_DIR mặc định của dashboard/server/remotesStore.mjs
 .remotes-store/
+.data/
 
 # --------------------------------------------------------------- Env / secrets
 .env

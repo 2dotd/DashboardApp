@@ -1,0 +1,11 @@
+{
+  "name": "remote_agent",
+  "label": "Agent App",
+  "exposedModule": "./App",
+  "description": "Agent App — Asset & Vulnerability Management (Module Federation Remote).",
+  "version": "1.1.0",
+  "owner": "Security Team",
+  "icon": "🤖",
+  "color": "#2563eb",
+  "tags": ["agent", "security", "cve"]
+}
