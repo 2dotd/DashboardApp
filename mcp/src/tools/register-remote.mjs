@@ -21,7 +21,7 @@ export function registerRegisterRemoteTool(server) {
     },
     async ({ dashboardUrl, ...payload }) => {
       try {
-        const data = await api.post('/api/remotes/register', payload, { baseUrl: dashboardUrl });
+        const data = await api.post('/api/artifacts/register', payload, { baseUrl: dashboardUrl });
         return textResult(data);
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : String(err));

@@ -12,7 +12,7 @@ export function registerUnregisterRemoteTool(server) {
     },
     async ({ name, dashboardUrl }) => {
       try {
-        const data = await api.delete(`/api/remotes/${encodeURIComponent(name)}`, {
+        const data = await api.delete(`/api/artifacts/${encodeURIComponent(name)}`, {
           baseUrl: dashboardUrl,
         });
         return textResult(data);

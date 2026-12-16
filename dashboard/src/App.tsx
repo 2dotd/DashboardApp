@@ -18,7 +18,7 @@ import {
 } from './services/remoteRegistry';
 import { AdminPage } from './components/AdminPage';
 import { LoginPage, type AuthUser } from './components/LoginPage';
-import { RemoteAppView } from './components/RemoteAppView';
+import { Artifact } from './components/Artifact';
 import { RemoteManager } from './components/RemoteManager';
 import './App.css';
 
@@ -53,32 +53,32 @@ interface ToastItem {
 function readRouteFromUrl(): {
   view: 'home' | 'admin' | 'app' | 'preview';
   appName: string | null;
-  previewVersion: string | null;
+  previewArtifact: string | null;
 } {
   if (typeof window === 'undefined') {
-    return { view: 'home', appName: null, previewVersion: null };
+    return { view: 'home', appName: null, previewArtifact: null };
   }
   const path = window.location.pathname;
   if (path === '/admin' || path === '/admin/') {
-    return { view: 'admin', appName: null, previewVersion: null };
+    return { view: 'admin', appName: null, previewArtifact: null };
   }
   const adminAppMatch = path.match(/^\/admin\/([^/]+)\/?$/);
   if (adminAppMatch) {
-    return { view: 'admin', appName: decodeURIComponent(adminAppMatch[1]), previewVersion: null };
+    return { view: 'admin', appName: decodeURIComponent(adminAppMatch[1]), previewArtifact: null };
   }
   const previewMatch = path.match(/^\/preview\/([^/]+)\/([^/]+)\/?$/);
   if (previewMatch) {
     return {
       view: 'preview',
       appName: decodeURIComponent(previewMatch[1]),
-      previewVersion: decodeURIComponent(previewMatch[2]),
+      previewArtifact: decodeURIComponent(previewMatch[2]),
     };
   }
   const match = path.match(/^\/app\/([^/]+)\/?$/);
   if (match) {
-    return { view: 'app', appName: decodeURIComponent(match[1]), previewVersion: null };
+    return { view: 'app', appName: decodeURIComponent(match[1]), previewArtifact: null };
   }
-  return { view: 'home', appName: null, previewVersion: null };
+  return { view: 'home', appName: null, previewArtifact: null };
 }
 
 export const App: React.FC = () => {
@@ -92,7 +92,9 @@ export const App: React.FC = () => {
   const initialRoute = readRouteFromUrl();
   const [view, setView] = useState<'home' | 'admin' | 'app' | 'preview'>(initialRoute.view);
   const [activeName, setActiveName] = useState<string | null>(initialRoute.appName);
-  const [previewVersion, setPreviewVersion] = useState<string | null>(initialRoute.previewVersion);
+  const [previewArtifact, setPreviewArtifact] = useState<string | null>(
+    initialRoute.previewArtifact,
+  );
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const knownStatus = useRef<Map<string, string>>(new Map());
   const initialized = useRef(false);
@@ -100,7 +102,7 @@ export const App: React.FC = () => {
   const openRemote = useCallback((name: string | null) => {
     setView(name ? 'app' : 'home');
     setActiveName(name);
-    setPreviewVersion(null);
+    setPreviewArtifact(null);
     const targetPath = name ? `/app/${encodeURIComponent(name)}` : '/';
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath);
@@ -110,7 +112,7 @@ export const App: React.FC = () => {
   const openAdmin = useCallback((appName: string | null = null) => {
     setView('admin');
     setActiveName(appName);
-    setPreviewVersion(null);
+    setPreviewArtifact(null);
     const targetPath = appName ? `/admin/${encodeURIComponent(appName)}` : '/admin';
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath);
@@ -122,7 +124,7 @@ export const App: React.FC = () => {
       const r = readRouteFromUrl();
       setView(r.view);
       setActiveName(r.appName);
-      setPreviewVersion(r.previewVersion);
+      setPreviewArtifact(r.previewArtifact);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -181,16 +183,16 @@ export const App: React.FC = () => {
 
   const enabledRemotes = remotes.filter((r) => r.enabled);
   const activeRemote = useMemo<RemoteAppConfig | null>(() => {
-    if (view === 'preview' && activeName && previewVersion) {
+    if (view === 'preview' && activeName && previewArtifact) {
       const base = remotes.find((r) => r.name === activeName);
       const origin = typeof window !== 'undefined' ? window.location.origin : '';
       return {
-        id: `preview:${activeName}:${previewVersion}`,
+        id: `preview:${activeName}:${previewArtifact}`,
         name: activeName,
         label: base?.label ?? activeName,
         exposedModule: base?.exposedModule ?? './App',
-        entry: `${origin}/remotes/${encodeURIComponent(activeName)}/versions/${encodeURIComponent(previewVersion)}/mf-manifest.json`,
-        version: previewVersion,
+        entry: `${origin}/artifacts/${encodeURIComponent(activeName)}/versions/${encodeURIComponent(previewArtifact)}/mf-manifest.json`,
+        version: previewArtifact,
         enabled: true,
         source: 'registry',
         status: 'online',
@@ -200,7 +202,7 @@ export const App: React.FC = () => {
       return enabledRemotes.find((r) => r.name === activeName) ?? null;
     }
     return null;
-  }, [view, activeName, previewVersion, remotes, enabledRemotes]);
+  }, [view, activeName, previewArtifact, remotes, enabledRemotes]);
 
   const handleLogin = useCallback((loggedUser: AuthUser, token: string) => {
     setUser(loggedUser);
@@ -365,11 +367,11 @@ export const App: React.FC = () => {
           </VStack>
         ) : activeRemote && hostContext ? (
           <VStack gap={3}>
-            {view === 'preview' && previewVersion && (
+            {view === 'preview' && previewArtifact && (
               <Banner
                 status="info"
-                title={`Chế độ Preview: ${activeRemote.label} (${previewVersion})`}
-                description="Bạn đang trải nghiệm bản build này mà chưa thay đổi version đang chạy chính thức."
+                title={`Chế độ Preview: ${activeRemote.label} (${previewArtifact})`}
+                description="Bạn đang trải nghiệm artifact này mà chưa thay đổi artifact đang chạy chính thức."
                 endContent={
                   <Button
                     variant="secondary"
@@ -380,7 +382,7 @@ export const App: React.FC = () => {
                 }
               />
             )}
-            <RemoteAppView remote={activeRemote} host={hostContext} />
+            <Artifact artifact={activeRemote} host={hostContext} />
           </VStack>
         ) : (
           <VStack gap={4} width="100%">

@@ -38,7 +38,8 @@ export interface RemotesManifestFile {
 export interface RegistryResponse {
   ttlMs: number;
   serverTime: number;
-  remotes: Array<Omit<RemoteAppConfig, 'id' | 'enabled' | 'source'>>;
+  artifacts?: Array<Omit<RemoteAppConfig, 'id' | 'enabled' | 'source'>>;
+  remotes?: Array<Omit<RemoteAppConfig, 'id' | 'enabled' | 'source'>>;
 }
 
 /**

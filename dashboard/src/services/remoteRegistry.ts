@@ -17,10 +17,10 @@ export function buildRemoteModuleId(name: string, exposedModule: string): string
 // Nguồn 1: Registry API — app con tự đăng ký khi khởi động
 // ---------------------------------------------------------------------------
 export async function fetchRegisteredRemotes(): Promise<RemoteAppConfig[]> {
-  const res = await fetch('/api/remotes', { cache: 'no-store' });
+  const res = await fetch('/api/artifacts', { cache: 'no-store' });
   if (!res.ok) throw new Error(`Registry HTTP ${res.status}`);
   const data = (await res.json()) as RegistryResponse;
-  return (data.remotes ?? []).map((r) => ({
+  return (data.artifacts ?? data.remotes ?? []).map((r) => ({
     ...r,
     id: `registry:${r.name}`,
     enabled: true,

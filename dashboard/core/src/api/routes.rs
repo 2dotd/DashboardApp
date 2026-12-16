@@ -155,14 +155,14 @@ async fn list_remotes(State(state): State<AppState>, headers: HeaderMap) -> Resp
         Json(serde_json::json!({
             "ttlMs": state.ttl_ms,
             "serverTime": now,
-            "remotes": items,
+            "artifacts": items,
         })),
     )
         .into_response()
 }
 
-/// POST /api/remotes/publish — app con upload dist/, tự động sinh version mới trong SQLite
-async fn publish_remote(
+/// POST /api/artifacts/publish — artifact upload dist/, tự động sinh version mới trong SQLite
+async fn publish_artifact(
     State(state): State<AppState>,
     headers: HeaderMap,
     Json(input): Json<PublishBuildInput>,
@@ -182,7 +182,7 @@ async fn publish_remote(
                     "entry": entry,
                     "version": ver.version,
                     "files": ver.file_count,
-                    "app": app,
+                    "artifact": app,
                     "versionRecord": ver,
                 })),
             )
@@ -192,8 +192,8 @@ async fn publish_remote(
     }
 }
 
-/// POST /api/remotes/register — đăng ký / heartbeat từ app con chạy độc lập
-async fn register_remote(
+/// POST /api/artifacts/register — đăng ký / heartbeat từ artifact chạy độc lập
+async fn register_artifact(
     State(state): State<AppState>,
     Json(input): Json<RegisterInput>,
 ) -> Response {
@@ -237,13 +237,13 @@ async fn register_remote(
     Json(serde_json::json!({
         "ok": true,
         "heartbeatMs": state.ttl_ms / 3,
-        "remote": rec,
+        "artifact": rec,
     }))
     .into_response()
 }
 
-/// DELETE /api/remotes/:name — xoá app con
-async fn delete_remote(
+/// DELETE /api/artifacts/:name — xoá artifact
+async fn delete_artifact(
     State(state): State<AppState>,
     AxumPath(name): AxumPath<String>,
 ) -> Response {
@@ -262,16 +262,16 @@ async fn delete_remote(
     }
 }
 
-/// GET /api/admin/overview — dữ liệu cho trang /admin (danh sách app & tất cả version)
+/// GET /api/admin/overview — dữ liệu cho trang /admin (danh sách artifact & tất cả version)
 async fn admin_overview(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let origin = origin_of(&headers, &state.fallback_origin);
     match state.service.list_apps_with_versions(&origin) {
-        Ok(apps) => (
+        Ok(artifacts) => (
             StatusCode::OK,
             [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
             Json(serde_json::json!({
                 "ok": true,
-                "apps": apps,
+                "artifacts": artifacts,
             })),
         )
             .into_response(),
@@ -279,28 +279,28 @@ async fn admin_overview(State(state): State<AppState>, headers: HeaderMap) -> Re
     }
 }
 
-/// GET /api/apps/:name/versions
-async fn get_app_versions(
+/// GET /api/artifacts/:name/versions
+async fn get_artifact_versions(
     State(state): State<AppState>,
     headers: HeaderMap,
     AxumPath(name): AxumPath<String>,
 ) -> Response {
     let origin = origin_of(&headers, &state.fallback_origin);
     match state.service.get_app_with_versions(&name, &origin) {
-        Ok(app) => Json(serde_json::json!({ "ok": true, "app": app })).into_response(),
+        Ok(artifact) => Json(serde_json::json!({ "ok": true, "artifact": artifact })).into_response(),
         Err(err) => err.into_response(),
     }
 }
 
-/// POST /api/apps/:name/versions/:version/activate — chọn version chạy hiện tại
-async fn activate_app_version(
+/// POST /api/artifacts/:name/versions/:version/activate — chọn version chạy hiện tại
+async fn activate_artifact_version(
     State(state): State<AppState>,
     AxumPath((name, version)): AxumPath<(String, String)>,
 ) -> Response {
     match state.service.activate_version(&name, &version) {
-        Ok(app) => {
+        Ok(artifact) => {
             println!("[core] activated {name}@{version}");
-            Json(serde_json::json!({ "ok": true, "app": app })).into_response()
+            Json(serde_json::json!({ "ok": true, "artifact": artifact })).into_response()
         }
         Err(err) => err.into_response(),
     }
@@ -356,8 +356,8 @@ async fn auth_logout(State(state): State<AppState>, headers: HeaderMap) -> Respo
     Json(serde_json::json!({ "ok": true })).into_response()
 }
 
-/// DELETE /api/apps/:name/versions/:version — xoá 1 version của app
-async fn delete_app_version(
+/// DELETE /api/artifacts/:name/versions/:version — xoá 1 version của artifact
+async fn delete_artifact_version(
     State(state): State<AppState>,
     AxumPath((name, version)): AxumPath<(String, String)>,
 ) -> Response {
@@ -371,7 +371,7 @@ async fn delete_app_version(
 }
 
 pub fn build_router(state: AppState, dist_dir: PathBuf) -> Router {
-    let remotes_service = ServeDir::new(&state.remotes_dir);
+    let artifacts_service = ServeDir::new(&state.remotes_dir);
     let index_html = dist_dir.join("index.html");
     let spa_service = ServeDir::new(&dist_dir).not_found_service(ServeFile::new(index_html));
 
@@ -379,21 +379,21 @@ pub fn build_router(state: AppState, dist_dir: PathBuf) -> Router {
         .route("/api/auth/login", post(auth_login))
         .route("/api/auth/me", get(auth_me))
         .route("/api/auth/logout", post(auth_logout))
-        .route("/api/remotes", get(list_remotes))
-        .route("/api/remotes/publish", post(publish_remote))
-        .route("/api/remotes/register", post(register_remote))
-        .route("/api/remotes/{name}", delete(delete_remote))
+        .route("/api/artifacts", get(list_remotes))
+        .route("/api/artifacts/publish", post(publish_artifact))
+        .route("/api/artifacts/register", post(register_artifact))
+        .route("/api/artifacts/{name}", delete(delete_artifact))
         .route("/api/admin/overview", get(admin_overview))
-        .route("/api/apps/{name}/versions", get(get_app_versions))
+        .route("/api/artifacts/{name}/versions", get(get_artifact_versions))
         .route(
-            "/api/apps/{name}/versions/{version}/activate",
-            post(activate_app_version),
+            "/api/artifacts/{name}/versions/{version}/activate",
+            post(activate_artifact_version),
         )
         .route(
-            "/api/apps/{name}/versions/{version}",
-            delete(delete_app_version),
+            "/api/artifacts/{name}/versions/{version}",
+            delete(delete_artifact_version),
         )
-        .nest_service("/remotes", remotes_service)
+        .nest_service("/artifacts", artifacts_service)
         .fallback_service(spa_service)
         .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
         .layer(CorsLayer::permissive())

@@ -13,12 +13,13 @@ export function registerDashboardStatusTool(server) {
     async ({ dashboardUrl }) => {
       try {
         const base = (dashboardUrl || DEFAULT_DASHBOARD_URL).replace(/\/+$/, '');
-        const data = await api.get('/api/remotes', { baseUrl: base });
+        const data = await api.get('/api/artifacts', { baseUrl: base });
+        const artifacts = data.artifacts ?? data.remotes ?? [];
         return textResult({
           ok: true,
           dashboardUrl: base,
-          totalRemotes: data.remotes?.length ?? 0,
-          remotes: data.remotes ?? [],
+          totalArtifacts: artifacts.length,
+          artifacts,
         });
       } catch (err) {
         return errorResult(

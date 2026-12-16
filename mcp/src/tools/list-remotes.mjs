@@ -11,7 +11,7 @@ export function registerListRemotesTool(server) {
     },
     async ({ dashboardUrl }) => {
       try {
-        const data = await api.get('/api/remotes', { baseUrl: dashboardUrl });
+        const data = await api.get('/api/artifacts', { baseUrl: dashboardUrl });
         return textResult(data);
       } catch (err) {
         return errorResult(err instanceof Error ? err.message : String(err));

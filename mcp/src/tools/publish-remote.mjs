@@ -33,7 +33,7 @@ export function registerPublishRemoteTool(server) {
           ),
         };
 
-        const data = await api.post('/api/remotes/publish', payload, { baseUrl: dashboardUrl });
+        const data = await api.post('/api/artifacts/publish', payload, { baseUrl: dashboardUrl });
         return textResult(data);
       } catch (err) {
         return errorResult(`Publish thất bại: ${err instanceof Error ? err.message : String(err)}`);

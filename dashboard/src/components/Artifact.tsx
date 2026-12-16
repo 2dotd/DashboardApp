@@ -7,46 +7,46 @@ import type { HostContext, RemoteAppConfig } from '../types/remote';
 import { fetchRemoteComponent } from '../services/remoteRegistry';
 import { ErrorBoundary } from './ErrorBoundary';
 
-interface RemoteAppViewProps {
-  remote: RemoteAppConfig;
+interface ArtifactProps {
+  artifact: RemoteAppConfig;
   host: HostContext;
 }
 
-export const RemoteAppView: React.FC<RemoteAppViewProps> = ({ remote, host }) => {
+export const Artifact: React.FC<ArtifactProps> = ({ artifact, host }) => {
   const [reloadKey, setReloadKey] = useState(0);
-  const resetKey = `${remote.name}|${remote.entry}|${remote.exposedModule}|${remote.version}|${reloadKey}`;
+  const resetKey = `${artifact.name}|${artifact.entry}|${artifact.exposedModule}|${artifact.version}|${reloadKey}`;
 
-  const LazyRemoteComponent = useMemo(
-    () => React.lazy(() => fetchRemoteComponent<{ host: HostContext }>(remote)),
+  const LazyArtifactComponent = useMemo(
+    () => React.lazy(() => fetchRemoteComponent<{ host: HostContext }>(artifact)),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [resetKey],
   );
 
   return (
     <VStack gap={4}>
-      {remote.status === 'offline' && (
+      {artifact.status === 'offline' && (
         <Banner
           status="warning"
-          title={`App con ${remote.label} đã mất heartbeat`}
-          description="Có thể container đã dừng. Phần đã tải vẫn hiển thị, nhưng tải lại sẽ lỗi cho tới khi app con chạy lại."
+          title={`Artifact ${artifact.label} đã mất heartbeat`}
+          description="Có thể container đã dừng. Phần đã tải vẫn hiển thị, nhưng tải lại sẽ lỗi cho tới khi artifact chạy lại."
         />
       )}
 
       <Card padding={4} minHeight={420}>
         <ErrorBoundary
           resetKey={resetKey}
-          remoteName={remote.label}
-          remoteEntry={remote.entry}
+          remoteName={artifact.label}
+          remoteEntry={artifact.entry}
           onRetry={() => setReloadKey((k) => k + 1)}
         >
           <Suspense
             fallback={
               <VStack hAlign="center" vAlign="center" minHeight={300}>
-                <Spinner size="lg" label={`Đang tải app con ${remote.label}...`} />
+                <Spinner size="lg" label={`Đang tải artifact ${artifact.label}...`} />
               </VStack>
             }
           >
-            <LazyRemoteComponent host={host} />
+            <LazyArtifactComponent host={host} />
           </Suspense>
         </ErrorBoundary>
       </Card>

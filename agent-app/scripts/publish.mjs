@@ -53,7 +53,7 @@ async function main() {
     });
   }
 
-  const target = `${REGISTRY_URL}/api/remotes/publish`;
+  const target = `${REGISTRY_URL}/api/artifacts/publish`;
   console.log(`[publish] ${meta.name}@${meta.version} -> ${target} (${files.length} files)`);
 
   const res = await fetch(target, {

@@ -31,7 +31,7 @@ export function pluginSelfRegister(options = {}) {
 
       const register = async () => {
         try {
-          const res = await fetch(`${registryUrl}/api/remotes/register`, {
+          const res = await fetch(`${registryUrl}/api/artifacts/register`, {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(payload),
@@ -63,7 +63,7 @@ export function pluginSelfRegister(options = {}) {
         timer = null;
         if (!payload || state !== 'ok') return;
         try {
-          await fetch(`${registryUrl}/api/remotes/${payload.name}`, { method: 'DELETE' });
+          await fetch(`${registryUrl}/api/artifacts/${payload.name}`, { method: 'DELETE' });
           console.log(`${PREFIX} đã huỷ đăng ký ${payload.name}`);
         } catch {
           /* registry có TTL, bỏ qua */

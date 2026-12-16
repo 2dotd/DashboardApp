@@ -9,9 +9,9 @@ import { Spinner } from '@astryxdesign/core/Spinner';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
 import type { HostContext, RemoteAppConfig } from '../types/remote';
-import { RemoteAppView } from './RemoteAppView';
+import { Artifact } from './Artifact';
 
-interface AppVersionItem {
+interface AppArtifactItem {
   id: string;
   app_name: string;
   version: string;
@@ -30,7 +30,7 @@ interface AdminAppOverview {
   owner: string;
   active_version: string;
   entry: string;
-  versions: AppVersionItem[];
+  versions: AppArtifactItem[];
 }
 
 interface AdminPageProps {
@@ -64,10 +64,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
 }) => {
   const [apps, setApps] = useState<AdminAppOverview[]>([]);
   const [loading, setLoading] = useState(true);
-  const [previewVersion, setPreviewVersion] = useState<string | null>(null);
+  const [previewArtifact, setPreviewArtifact] = useState<string | null>(null);
 
   useEffect(() => {
-    setPreviewVersion(null);
+    setPreviewArtifact(null);
   }, [selectedAppName]);
 
   const loadOverview = useCallback(async () => {
@@ -76,10 +76,10 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       const res = await fetch('/api/admin/overview', { cache: 'no-store' });
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? `HTTP ${res.status}`);
-      setApps(Array.isArray(data.apps) ? data.apps : []);
+      setApps(Array.isArray(data.artifacts) ? data.artifacts : Array.isArray(data.apps) ? data.apps : []);
     } catch (err) {
       onNotify(
-        err instanceof Error ? err.message : 'Không tải được danh sách version từ core',
+        err instanceof Error ? err.message : 'Không tải được danh sách artifact từ core',
         'error',
       );
     } finally {
@@ -96,64 +96,64 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     : null;
 
   useEffect(() => {
-    if (selectedApp && !previewVersion) {
-      const initialVer = selectedApp.active_version || selectedApp.versions[0]?.version || null;
-      if (initialVer) setPreviewVersion(initialVer);
+    if (selectedApp && !previewArtifact) {
+      const initialArtifact = selectedApp.active_version || selectedApp.versions[0]?.version || null;
+      if (initialArtifact) setPreviewArtifact(initialArtifact);
     }
-  }, [selectedApp, previewVersion]);
+  }, [selectedApp, previewArtifact]);
 
-  const handleActivate = async (appName: string, version: string) => {
+  const handleActivate = async (appName: string, artifact: string) => {
     try {
       const res = await fetch(
-        `/api/apps/${encodeURIComponent(appName)}/versions/${encodeURIComponent(version)}/activate`,
+        `/api/artifacts/${encodeURIComponent(appName)}/versions/${encodeURIComponent(artifact)}/activate`,
         { method: 'POST' },
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? `HTTP ${res.status}`);
-      onNotify(`Đã chuyển ${appName} sang chạy ${version}`, 'success');
+      onNotify(`Đã chuyển ${appName} sang chạy ${artifact}`, 'success');
       await loadOverview();
     } catch (err) {
       onNotify(
-        err instanceof Error ? err.message : 'Không thể kích hoạt version',
+        err instanceof Error ? err.message : 'Không thể kích hoạt artifact',
         'error',
       );
     }
   };
 
-  const handleDeleteVersion = async (appName: string, version: string) => {
+  const handleDeleteArtifact = async (appName: string, artifact: string) => {
     try {
       const res = await fetch(
-        `/api/apps/${encodeURIComponent(appName)}/versions/${encodeURIComponent(version)}`,
+        `/api/artifacts/${encodeURIComponent(appName)}/versions/${encodeURIComponent(artifact)}`,
         { method: 'DELETE' },
       );
       const data = await res.json();
       if (!res.ok) throw new Error(data?.error ?? `HTTP ${res.status}`);
-      setPreviewVersion(selectedApp?.active_version ?? null);
-      onNotify(`Đã xoá ${appName}@${version}`, 'info');
+      setPreviewArtifact(selectedApp?.active_version ?? null);
+      onNotify(`Đã xoá ${appName}@${artifact}`, 'info');
       await loadOverview();
     } catch (err) {
       onNotify(
-        err instanceof Error ? err.message : 'Không thể xoá version',
+        err instanceof Error ? err.message : 'Không thể xoá artifact',
         'error',
       );
     }
   };
 
   const previewRemote = useMemo<RemoteAppConfig | null>(() => {
-    if (!selectedApp || !previewVersion) return null;
+    if (!selectedApp || !previewArtifact) return null;
     const origin = typeof window !== 'undefined' ? window.location.origin : '';
     return {
-      id: `preview:${selectedApp.name}:${previewVersion}`,
+      id: `preview:${selectedApp.name}:${previewArtifact}`,
       name: selectedApp.name,
       label: selectedApp.label,
       exposedModule: selectedApp.exposed_module || './App',
-      entry: `${origin}/remotes/${encodeURIComponent(selectedApp.name)}/versions/${encodeURIComponent(previewVersion)}/mf-manifest.json`,
-      version: previewVersion,
+      entry: `${origin}/artifacts/${encodeURIComponent(selectedApp.name)}/versions/${encodeURIComponent(previewArtifact)}/mf-manifest.json`,
+      version: previewArtifact,
       enabled: true,
       source: 'registry',
       status: 'online',
     };
-  }, [selectedApp, previewVersion]);
+  }, [selectedApp, previewArtifact]);
 
   const previewHost = useMemo<HostContext | null>(() => {
     if (!previewRemote) return null;
@@ -174,19 +174,19 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     };
   }, [previewRemote, user, onNotify, onOpenApp]);
 
-  const versionOptions = useMemo(() => {
+  const artifactOptions = useMemo(() => {
     if (!selectedApp) return [];
-    return selectedApp.versions.map((v) => ({
-      value: v.version,
+    return selectedApp.versions.map((a) => ({
+      value: a.version,
       label:
-        v.version === selectedApp.active_version
-          ? `${v.version} (Đang chạy)`
-          : `${v.version} (${v.bundle_hash})`,
+        a.version === selectedApp.active_version
+          ? `${a.version} (Đang chạy)`
+          : `${a.version} (${a.bundle_hash})`,
     }));
   }, [selectedApp]);
 
   const isPreviewingActive = Boolean(
-    selectedApp && previewVersion && selectedApp.active_version === previewVersion,
+    selectedApp && previewArtifact && selectedApp.active_version === previewArtifact,
   );
 
   return (
@@ -202,7 +202,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
             />
           )}
           <Heading level={2}>
-            {selectedApp ? selectedApp.label : 'Admin · Quản lý App & Version Build'}
+            {selectedApp ? selectedApp.label : 'Admin · Quản lý App & Artifact Build'}
           </Heading>
           {selectedApp && (
             <Badge label={`Đang chạy: ${selectedApp.active_version || '—'}`} variant="success" />
@@ -210,31 +210,31 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         </HStack>
 
         <HStack vAlign="center" gap={2} wrap="wrap">
-          {selectedApp && versionOptions.length > 0 && (
+          {selectedApp && artifactOptions.length > 0 && (
             <>
               <Selector
-                label="Chọn version"
+                label="Chọn artifact"
                 isLabelHidden
                 size="sm"
-                options={versionOptions}
-                value={previewVersion ?? selectedApp.active_version}
+                options={artifactOptions}
+                value={previewArtifact ?? selectedApp.active_version}
                 onChange={(val) => {
-                  if (val) setPreviewVersion(val);
+                  if (val) setPreviewArtifact(val);
                 }}
               />
-              {previewVersion && !isPreviewingActive && (
+              {previewArtifact && !isPreviewingActive && (
                 <>
                   <Button
                     variant="primary"
                     size="sm"
                     label="Chọn chạy"
-                    onClick={() => handleActivate(selectedApp.name, previewVersion)}
+                    onClick={() => handleActivate(selectedApp.name, previewArtifact)}
                   />
                   <Button
                     variant="destructive"
                     size="sm"
-                    label="Xoá version"
-                    onClick={() => handleDeleteVersion(selectedApp.name, previewVersion)}
+                    label="Xoá artifact"
+                    onClick={() => handleDeleteArtifact(selectedApp.name, previewArtifact)}
                   />
                 </>
               )}
@@ -257,15 +257,15 @@ export const AdminPage: React.FC<AdminPageProps> = ({
       ) : apps.length === 0 ? (
         <Card padding={5}>
           <Text color="secondary">
-            Chưa có app nào được publish version. Chạy <code>docker compose up -d --build</code> để các app con đẩy build lên.
+            Chưa có app nào được publish artifact. Chạy <code>docker compose up -d --build</code> để các app con đẩy build lên.
           </Text>
         </Card>
       ) : selectedApp ? (
         previewRemote && previewHost ? (
-          <RemoteAppView remote={previewRemote} host={previewHost} />
+          <Artifact artifact={previewRemote} host={previewHost} />
         ) : (
           <Card padding={5}>
-            <Text color="secondary">App này chưa có version nào để xem trước.</Text>
+            <Text color="secondary">App này chưa có artifact nào để xem trước.</Text>
           </Card>
         )
       ) : (
@@ -292,7 +292,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
                   )}
                   <HStack hAlign="between" vAlign="center">
                     <Text type="supporting" color="secondary">
-                      {app.versions.length} version
+                      {app.versions.length} artifact
                     </Text>
                     <Text type="supporting" color="secondary">
                       Chi tiết →

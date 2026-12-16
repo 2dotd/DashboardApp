@@ -74,7 +74,7 @@ impl VersionService {
     }
 
     pub fn entry_path(app_name: &str, version: &str) -> String {
-        format!("/remotes/{app_name}/versions/{version}/mf-manifest.json")
+        format!("/artifacts/{app_name}/versions/{version}/mf-manifest.json")
     }
 
     /// Command 1: Publish build mới -> tự sinh version -> lưu bundle vào disk -> ghi SQLite & Activate.

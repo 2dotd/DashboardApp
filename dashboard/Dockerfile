@@ -39,6 +39,6 @@ COPY --from=core-builder /tmp/dashboard-core ./dashboard-core
 EXPOSE 80
 
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1/api/remotes || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1/api/artifacts || exit 1
 
 CMD ["/app/dashboard-core"]
