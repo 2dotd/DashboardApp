@@ -18,15 +18,6 @@ function pct(part: number, total: number): string {
   return `${((part / total) * 100).toFixed(1).replace('.0', '').replace('.', ',')}%`;
 }
 
-function parseDayDiff(dateStr: string): number | null {
-  if (!dateStr || !/^\d{4}-\d{2}-\d{2}/.test(dateStr)) return null;
-  const target = new Date(`${dateStr.slice(0, 10)}T00:00:00`);
-  if (Number.isNaN(target.getTime())) return null;
-  const now = new Date();
-  const today = new Date(now.getFullYear(), now.getMonth(), now.getDate());
-  return Math.round((target.getTime() - today.getTime()) / 86400_000);
-}
-
 export const DirectiveCharts: React.FC<DirectiveChartsProps> = ({ rows, onSelectDeadline }) => {
   // 1. Hiệu quả báo cáo đúng hạn
   const onTime = rows.filter((r) => r.tinh_trang_han === 'Nộp đúng hạn').length;
@@ -67,28 +58,6 @@ export const DirectiveCharts: React.FC<DirectiveChartsProps> = ({ rows, onSelect
   const periodic = rows.filter((r) => r.loai_yeu_cau.toLowerCase().includes('định kỳ')).length;
   const oneTime = rows.length - periodic;
   const structTotal = Math.max(1, rows.length);
-
-  // 4. Lịch hạn sắp tới (mã đang mở có hạn >= hôm nay)
-  let dueToday = 0;
-  let due1to7 = 0;
-  let due8to30 = 0;
-  let dueAfter30 = 0;
-  for (const r of openRows) {
-    const diff = parseDayDiff(r.han_hien_thi);
-    if (diff === null || diff < 0) continue;
-    if (diff === 0) dueToday += 1;
-    else if (diff <= 7) due1to7 += 1;
-    else if (diff <= 30) due8to30 += 1;
-    else dueAfter30 += 1;
-  }
-  const upcomingTotal = dueToday + due1to7 + due8to30 + dueAfter30;
-  const upcomingBars = [
-    { label: 'Hôm nay', count: dueToday, color: 'var(--color-data-red-3)' },
-    { label: '1–7 ngày tới', count: due1to7, color: 'var(--color-data-orange-3)' },
-    { label: '8–30 ngày tới', count: due8to30, color: 'var(--color-data-blue-3)' },
-    { label: 'Sau 30 ngày', count: dueAfter30, color: 'var(--color-data-teal-3)' },
-  ];
-  const maxUpcoming = Math.max(1, ...upcomingBars.map((b) => b.count));
 
   return (
     <Grid columns={{ minWidth: 280 }} gap={4}>
@@ -257,50 +226,6 @@ export const DirectiveCharts: React.FC<DirectiveChartsProps> = ({ rows, onSelect
               </Text>
             </HStack>
           </VStack>
-        </VStack>
-      </Card>
-
-      {/* 4. Lịch hạn sắp tới */}
-      <Card padding={4}>
-        <VStack gap={3}>
-          <VStack gap={0.5}>
-            <Heading level={3}>Lịch hạn sắp tới</Heading>
-            <Text type="supporting" color="secondary">
-              {upcomingTotal} mã đang mở có hạn từ hôm nay trở đi.
-            </Text>
-          </VStack>
-
-          <svg width="100%" height="120" viewBox="0 0 320 120" role="img" aria-label="Lịch hạn sắp tới">
-            {upcomingBars.map((b, idx) => {
-              const barHeight = Math.round((b.count / maxUpcoming) * 68);
-              const x = 18 + idx * 76;
-              const y = 84 - barHeight;
-              return (
-                <g key={b.label}>
-                  <text
-                    x={x + 22}
-                    y={y - 6}
-                    textAnchor="middle"
-                    fontSize="12"
-                    fontWeight="700"
-                    fill="var(--color-text-primary, #0f172a)"
-                  >
-                    {b.count}
-                  </text>
-                  <rect x={x} y={y} width="44" height={Math.max(4, barHeight)} rx="6" fill={b.color} />
-                  <text
-                    x={x + 22}
-                    y="104"
-                    textAnchor="middle"
-                    fontSize="10"
-                    fill="var(--color-text-secondary, #64748b)"
-                  >
-                    {b.label}
-                  </text>
-                </g>
-              );
-            })}
-          </svg>
         </VStack>
       </Card>
     </Grid>

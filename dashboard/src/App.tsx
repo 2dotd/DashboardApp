@@ -15,13 +15,23 @@ import {
   mergeRemotes,
   syncRemotesWithRuntime,
 } from './services/remoteRegistry';
+import { LoginPage, type AuthUser } from './components/LoginPage';
 import { RemoteAppView } from './components/RemoteAppView';
 import { RemoteManager } from './components/RemoteManager';
 import './App.css';
 
 const POLL_MS = 5000;
 const HOST_VERSION = '1.1.0';
-const DEMO_USER = { id: 'u-001', name: 'Võ Tiến Đạt', role: 'admin' };
+const AUTH_STORAGE_KEY = 'dashboard_auth_user_v1';
+
+function loadAuthUser(): AuthUser | null {
+  try {
+    const raw = localStorage.getItem(AUTH_STORAGE_KEY);
+    return raw ? (JSON.parse(raw) as AuthUser) : null;
+  } catch {
+    return null;
+  }
+}
 
 interface ToastItem {
   id: number;
@@ -36,6 +46,7 @@ function readActiveNameFromUrl(): string | null {
 }
 
 export const App: React.FC = () => {
+  const [user, setUser] = useState<AuthUser | null>(() => loadAuthUser());
   const [registry, setRegistry] = useState<RemoteAppConfig[]>([]);
   const [statics, setStatics] = useState<RemoteAppConfig[]>([]);
   const [manual] = useState<RemoteAppConfig[]>(() => loadManualRemotes());
@@ -115,12 +126,22 @@ export const App: React.FC = () => {
   const enabledRemotes = remotes.filter((r) => r.enabled);
   const activeRemote = enabledRemotes.find((r) => r.name === activeName) ?? null;
 
+  const handleLogin = useCallback((loggedUser: AuthUser) => {
+    setUser(loggedUser);
+    localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedUser));
+  }, []);
+
+  const handleLogout = useCallback(() => {
+    setUser(null);
+    localStorage.removeItem(AUTH_STORAGE_KEY);
+  }, []);
+
   const hostContext = useMemo<HostContext | null>(() => {
-    if (!activeRemote) return null;
+    if (!activeRemote || !user) return null;
     return {
       hostName: 'DashboardApp',
       hostVersion: HOST_VERSION,
-      user: DEMO_USER,
+      user: { id: user.id, name: user.name, role: user.role },
       theme: 'light',
       remote: {
         name: activeRemote.name,
@@ -138,7 +159,9 @@ export const App: React.FC = () => {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeRemote?.name, activeRemote?.entry, activeRemote?.version, enabledRemotes.map((r) => r.name + r.status).join(), notify, openRemote]);
 
-  const onlineCount = registry.filter((r) => r.status === 'online').length;
+  if (!user) {
+    return <LoginPage onLogin={handleLogin} />;
+  }
 
   return (
     <VStack minHeight="100vh" className="host-page">
@@ -148,33 +171,32 @@ export const App: React.FC = () => {
             <Button
               variant="ghost"
               size="sm"
-              label={`DashboardApp v${HOST_VERSION}`}
+              label="DashboardApp"
               onClick={() => openRemote(null)}
             />
             {activeRemote && (
               <Button
                 variant="secondary"
                 size="sm"
-                label={`← Danh sách App (${onlineCount}/${remotes.length})`}
+                label="← Quay lại"
                 onClick={() => openRemote(null)}
               />
             )}
           </HStack>
 
           <HStack vAlign="center" gap={4} wrap="wrap">
-            <HStack vAlign="center" gap={1.5}>
-              <StatusDot
-                variant={registryError ? 'error' : 'success'}
-                label={registryError ? 'Registry lỗi' : 'Registry đang kết nối'}
-                isPulsing={!registryError}
-              />
-              <Text type="supporting" color="secondary">
-                {registryError ? `Lỗi (${registryError})` : `Registry · poll ${POLL_MS / 1000}s`}
-              </Text>
-            </HStack>
+            {registryError && (
+              <HStack vAlign="center" gap={1.5}>
+                <StatusDot variant="error" label="Registry lỗi" />
+                <Text type="supporting" color="secondary">
+                  Lỗi ({registryError})
+                </Text>
+              </HStack>
+            )}
             <Text type="supporting" color="secondary">
-              {DEMO_USER.name}
+              {user.name} ({user.role})
             </Text>
+            <Button variant="ghost" size="sm" label="Đăng xuất" onClick={handleLogout} />
           </HStack>
         </HStack>
       </header>

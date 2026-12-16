@@ -16,7 +16,7 @@ import {
   listFindings,
   updateFindingStatus,
 } from './db/sqliteClient';
-import { HostBridge, remoteMeta, type HostContext } from './HostBridge';
+import { remoteMeta, type HostContext } from './HostBridge';
 import type { FindingItem, FindingStatus, Severity } from './types/finding';
 
 const SEVERITY_BADGE: Record<Severity, 'error' | 'orange' | 'warning' | 'info'> = {
@@ -206,8 +206,6 @@ export const App: React.FC<{ host?: HostContext }> = ({ host }) => {
 
   return (
     <VStack gap={4}>
-      <HostBridge host={host} />
-
       <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
         <VStack gap={1}>
           <Heading level={2}>{remoteMeta.label}</Heading>
@@ -216,7 +214,7 @@ export const App: React.FC<{ host?: HostContext }> = ({ host }) => {
           </Text>
         </VStack>
         <Badge
-          label={`${remoteMeta.name} v${remoteMeta.version}`}
+          label={remoteMeta.name}
           variant={isInsideHost ? 'success' : 'info'}
         />
       </HStack>

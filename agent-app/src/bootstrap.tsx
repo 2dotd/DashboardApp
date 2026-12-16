@@ -1,19 +1,21 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
+import '@astryxdesign/core/reset.css';
+import '@astryxdesign/core/astryx.css';
+import { Theme } from '@astryxdesign/core/theme';
+import { VStack } from '@astryxdesign/core/Stack';
+import { themes, defaultThemeSlug } from './astryx-themes';
 import App from './App';
-
-if (typeof document !== 'undefined') {
-  document.body.style.margin = '0';
-  document.body.style.backgroundColor = '#0b1120';
-}
 
 const rootEl = document.getElementById('root');
 if (rootEl) {
   ReactDOM.createRoot(rootEl).render(
     <React.StrictMode>
-      <div style={{ maxWidth: 1200, margin: '0 auto', padding: 24 }}>
-        <App />
-      </div>
+      <Theme theme={themes[defaultThemeSlug]}>
+        <VStack maxWidth={1200} padding={6} width="100%">
+          <App />
+        </VStack>
+      </Theme>
     </React.StrictMode>,
   );
 }

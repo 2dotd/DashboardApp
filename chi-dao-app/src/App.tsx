@@ -16,7 +16,7 @@ import { TextInput } from '@astryxdesign/core/TextInput';
 import { DON_VI, NGUON_CHI_DAO, NHOM_MUC_TIEU } from './data/danhMuc';
 import { createDauMuc, listDauMuc, resetDb, updateTrangThai } from './db/sqliteClient';
 import { DirectiveCharts } from './components/DirectiveCharts';
-import { HostBridge, remoteMeta, type HostContext } from './HostBridge';
+import { remoteMeta, type HostContext } from './HostBridge';
 import type { DauMucItem } from './types/chidao';
 
 const STATUS_META: Record<
@@ -32,14 +32,6 @@ const STATUS_META: Record<
   da_dong: { label: 'Đã đóng', dot: 'success', next: 'dang_thuc_hien' },
   da_huy: { label: 'Đã huỷ', dot: 'neutral', next: 'chua_trien_khai' },
 };
-
-function deadlineBadgeVariant(state: string): 'error' | 'warning' | 'success' | 'info' | 'neutral' {
-  if (state === 'Quá hạn' || state === 'Nộp trễ hạn') return 'error';
-  if (state === 'Cần xác minh ngày nộp' || state === 'Chưa đủ căn cứ') return 'warning';
-  if (state === 'Nộp đúng hạn' || state === 'Còn hạn') return 'success';
-  if (state === 'Chưa đến hạn') return 'info';
-  return 'neutral';
-}
 
 export const App: React.FC<{ host?: HostContext }> = ({ host }) => {
   const [rows, setRows] = useState<DauMucItem[]>([]);
@@ -186,12 +178,7 @@ export const App: React.FC<{ host?: HostContext }> = ({ host }) => {
       key: 'han_hien_thi',
       header: 'Hạn',
       width: proportional(0.9, { minWidth: 100 }),
-      renderCell: (r) => (
-        <VStack gap={1}>
-          <Text type="code">{r.han_hien_thi || '—'}</Text>
-          <Badge label={r.tinh_trang_han} variant={deadlineBadgeVariant(r.tinh_trang_han)} />
-        </VStack>
-      ),
+      renderCell: (r) => <Text type="code">{r.han_hien_thi || '—'}</Text>,
     },
     {
       key: 'trang_thai',
@@ -224,8 +211,6 @@ export const App: React.FC<{ host?: HostContext }> = ({ host }) => {
 
   return (
     <VStack gap={4}>
-      <HostBridge host={host} />
-
       <HStack hAlign="between" vAlign="center" wrap="wrap" gap={3}>
         <VStack gap={1}>
           <Heading level={2}>Dashboard Quản lý Chỉ đạo · Văn phòng HĐQT</Heading>
@@ -247,7 +232,7 @@ export const App: React.FC<{ host?: HostContext }> = ({ host }) => {
             onClick={() => setTab('create')}
           />
           <Button variant="ghost" size="sm" label="Reset DB" onClick={handleReset} />
-          <Badge label={`${remoteMeta.name} v${remoteMeta.version}`} variant="info" />
+          <Badge label={remoteMeta.name} variant="info" />
         </HStack>
       </HStack>
 

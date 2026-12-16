@@ -1,0 +1,17 @@
+{
+  "name": "dashboard-app-mcp",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "MCP server cho phép Claude thao tác, scaffold, publish và register app con vào DashboardApp.",
+  "bin": {
+    "dashboard-app-mcp": "./src/index.mjs"
+  },
+  "scripts": {
+    "start": "node src/index.mjs"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.12.1",
+    "zod": "^3.25.0"
+  }
+}

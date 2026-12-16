@@ -40,10 +40,9 @@ export const HostBridge: React.FC<{ host?: HostContext }> = ({ host }) => {
             isPulsing={Boolean(host)}
           />
           <Text weight="semibold">
-            {host ? `Đang chạy trong ${host.hostName} v${host.hostVersion}` : 'Đang chạy độc lập (standalone)'}
+            {host ? `Đang chạy trong ${host.hostName}` : 'Đang chạy độc lập (standalone)'}
           </Text>
           <Badge label={meta.name} variant="info" />
-          <Badge label={`v${meta.version}`} variant="neutral" />
           <Text type="supporting" color="secondary">
             Owner: {meta.owner}
             {registeredAt ? ` · Đăng ký lúc ${registeredAt}` : ''}
@@ -69,7 +68,7 @@ export const HostBridge: React.FC<{ host?: HostContext }> = ({ host }) => {
               variant="secondary"
               size="sm"
               label="Gửi thông báo tới Host"
-              onClick={() => host.notify(`Xin chào từ ${meta.label} v${meta.version}!`, 'info')}
+              onClick={() => host.notify(`Xin chào từ ${meta.label}!`, 'info')}
             />
           </HStack>
         )}
