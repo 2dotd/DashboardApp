@@ -21,8 +21,8 @@ import { ApiError } from '@/services/api';
 import { getMe, logout } from '@/services/authService';
 import { ArtifactAdminPage } from '@/components/ArtifactAdminPage';
 import { LoginPage, type AuthUser } from '@/components/LoginPage';
-import { Artifact } from '@/components/Artifact';
-import { ArtifactManagement } from '@/components/ArtifactManagement';
+import { ArtifactDetail } from '@/components/ArtifactDetail';
+import { ArtifactList } from '@/components/ArtifactList';
 import './App.css';
 
 const POLL_MS = 5000;
@@ -379,11 +379,11 @@ export const App: React.FC = () => {
                 }
               />
             )}
-            <Artifact artifact={activeRemote} host={hostContext} />
+            <ArtifactDetail artifact={activeRemote} host={hostContext} />
           </VStack>
         ) : (
           <VStack gap={4} width="100%">
-            <ArtifactManagement
+            <ArtifactList
               remotes={remotes}
               registryError={registryError}
               onSelectRemote={openRemote}

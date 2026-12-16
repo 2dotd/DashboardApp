@@ -7,7 +7,7 @@ import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
 import type { RemoteAppConfig } from '@/types/remote';
 
-interface ArtifactManagementProps {
+interface ArtifactListProps {
   remotes: RemoteAppConfig[];
   registryError: string | null;
   onSelectRemote: (name: string) => void;
@@ -34,7 +34,7 @@ function pickCardVariant(remote: RemoteAppConfig, index: number): CardVariant {
   return CARD_VARIANTS[index % CARD_VARIANTS.length];
 }
 
-export const ArtifactManagement: React.FC<ArtifactManagementProps> = ({
+export const ArtifactList: React.FC<ArtifactListProps> = ({
   remotes,
   registryError,
   onSelectRemote,

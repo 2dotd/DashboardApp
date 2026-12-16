@@ -16,7 +16,7 @@ import {
   deleteArtifactVersion,
   fetchAdminOverview,
 } from '@/services/artifactService';
-import { Artifact } from '@/components/Artifact';
+import { ArtifactDetail } from '@/components/ArtifactDetail';
 
 interface ArtifactAdminPageProps {
   selectedAppName: string | null;
@@ -247,7 +247,7 @@ export const ArtifactAdminPage: React.FC<ArtifactAdminPageProps> = ({
         </Card>
       ) : selectedApp ? (
         previewRemote && previewHost ? (
-          <Artifact artifact={previewRemote} host={previewHost} />
+          <ArtifactDetail artifact={previewRemote} host={previewHost} />
         ) : (
           <Card padding={5}>
             <Text color="secondary">App này chưa có artifact nào để xem trước.</Text>

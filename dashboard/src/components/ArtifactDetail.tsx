@@ -7,12 +7,12 @@ import type { HostContext, RemoteAppConfig } from '@/types/remote';
 import { fetchRemoteComponent } from '@/services/remoteRegistry';
 import { ErrorBoundary } from '@/components/ErrorBoundary';
 
-interface ArtifactProps {
+interface ArtifactDetailProps {
   artifact: RemoteAppConfig;
   host: HostContext;
 }
 
-export const Artifact: React.FC<ArtifactProps> = ({ artifact, host }) => {
+export const ArtifactDetail: React.FC<ArtifactDetailProps> = ({ artifact, host }) => {
   const [reloadKey, setReloadKey] = useState(0);
   const resetKey = `${artifact.name}|${artifact.entry}|${artifact.exposedModule}|${artifact.version}|${reloadKey}`;
 
