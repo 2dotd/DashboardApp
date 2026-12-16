@@ -43,10 +43,15 @@ async fn main() {
         SqliteVersionRepository::open(&db_path).expect("Failed to open SQLite registry.db"),
     );
     let strategy = Arc::new(AutoIncrementStrategy);
-    let service = Arc::new(VersionService::new(repo, strategy, remotes_dir.clone()));
+    let service = Arc::new(VersionService::new(
+        repo.clone(),
+        strategy,
+        remotes_dir.clone(),
+    ));
 
     let state = AppState {
         service,
+        repo,
         runtime_remotes: Arc::new(Mutex::new(HashMap::new())),
         ttl_ms,
         fallback_origin,

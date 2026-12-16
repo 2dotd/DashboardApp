@@ -1,7 +1,8 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Avatar } from '@astryxdesign/core/Avatar';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Heading } from '@astryxdesign/core/Heading';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
@@ -24,11 +25,20 @@ import './App.css';
 const POLL_MS = 5000;
 const HOST_VERSION = '1.1.0';
 const AUTH_STORAGE_KEY = 'dashboard_auth_user_v1';
+const AUTH_TOKEN_KEY = 'dashboard_auth_token_v1';
 
 function loadAuthUser(): AuthUser | null {
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as AuthUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadAuthToken(): string | null {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY);
   } catch {
     return null;
   }
@@ -40,17 +50,35 @@ interface ToastItem {
   level: 'info' | 'success' | 'warning' | 'error';
 }
 
-function readRouteFromUrl(): { view: 'home' | 'admin' | 'app'; appName: string | null } {
-  if (typeof window === 'undefined') return { view: 'home', appName: null };
+function readRouteFromUrl(): {
+  view: 'home' | 'admin' | 'app' | 'preview';
+  appName: string | null;
+  previewVersion: string | null;
+} {
+  if (typeof window === 'undefined') {
+    return { view: 'home', appName: null, previewVersion: null };
+  }
   const path = window.location.pathname;
   if (path === '/admin' || path === '/admin/') {
-    return { view: 'admin', appName: null };
+    return { view: 'admin', appName: null, previewVersion: null };
+  }
+  const adminAppMatch = path.match(/^\/admin\/([^/]+)\/?$/);
+  if (adminAppMatch) {
+    return { view: 'admin', appName: decodeURIComponent(adminAppMatch[1]), previewVersion: null };
+  }
+  const previewMatch = path.match(/^\/preview\/([^/]+)\/([^/]+)\/?$/);
+  if (previewMatch) {
+    return {
+      view: 'preview',
+      appName: decodeURIComponent(previewMatch[1]),
+      previewVersion: decodeURIComponent(previewMatch[2]),
+    };
   }
   const match = path.match(/^\/app\/([^/]+)\/?$/);
   if (match) {
-    return { view: 'app', appName: decodeURIComponent(match[1]) };
+    return { view: 'app', appName: decodeURIComponent(match[1]), previewVersion: null };
   }
-  return { view: 'home', appName: null };
+  return { view: 'home', appName: null, previewVersion: null };
 }
 
 export const App: React.FC = () => {
@@ -62,8 +90,9 @@ export const App: React.FC = () => {
   const [registryError, setRegistryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const initialRoute = readRouteFromUrl();
-  const [view, setView] = useState<'home' | 'admin' | 'app'>(initialRoute.view);
+  const [view, setView] = useState<'home' | 'admin' | 'app' | 'preview'>(initialRoute.view);
   const [activeName, setActiveName] = useState<string | null>(initialRoute.appName);
+  const [previewVersion, setPreviewVersion] = useState<string | null>(initialRoute.previewVersion);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const knownStatus = useRef<Map<string, string>>(new Map());
   const initialized = useRef(false);
@@ -71,17 +100,20 @@ export const App: React.FC = () => {
   const openRemote = useCallback((name: string | null) => {
     setView(name ? 'app' : 'home');
     setActiveName(name);
+    setPreviewVersion(null);
     const targetPath = name ? `/app/${encodeURIComponent(name)}` : '/';
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath);
     }
   }, []);
 
-  const openAdmin = useCallback(() => {
+  const openAdmin = useCallback((appName: string | null = null) => {
     setView('admin');
-    setActiveName(null);
-    if (window.location.pathname !== '/admin') {
-      window.history.pushState(null, '', '/admin');
+    setActiveName(appName);
+    setPreviewVersion(null);
+    const targetPath = appName ? `/admin/${encodeURIComponent(appName)}` : '/admin';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
     }
   }, []);
 
@@ -90,6 +122,7 @@ export const App: React.FC = () => {
       const r = readRouteFromUrl();
       setView(r.view);
       setActiveName(r.appName);
+      setPreviewVersion(r.previewVersion);
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
@@ -147,17 +180,67 @@ export const App: React.FC = () => {
   }, [remotes]);
 
   const enabledRemotes = remotes.filter((r) => r.enabled);
-  const activeRemote = enabledRemotes.find((r) => r.name === activeName) ?? null;
+  const activeRemote = useMemo<RemoteAppConfig | null>(() => {
+    if (view === 'preview' && activeName && previewVersion) {
+      const base = remotes.find((r) => r.name === activeName);
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      return {
+        id: `preview:${activeName}:${previewVersion}`,
+        name: activeName,
+        label: base?.label ?? activeName,
+        exposedModule: base?.exposedModule ?? './App',
+        entry: `${origin}/remotes/${encodeURIComponent(activeName)}/versions/${encodeURIComponent(previewVersion)}/mf-manifest.json`,
+        version: previewVersion,
+        enabled: true,
+        source: 'registry',
+        status: 'online',
+      };
+    }
+    if (view === 'app') {
+      return enabledRemotes.find((r) => r.name === activeName) ?? null;
+    }
+    return null;
+  }, [view, activeName, previewVersion, remotes, enabledRemotes]);
 
-  const handleLogin = useCallback((loggedUser: AuthUser) => {
+  const handleLogin = useCallback((loggedUser: AuthUser, token: string) => {
     setUser(loggedUser);
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedUser));
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
   }, []);
 
   const handleLogout = useCallback(() => {
+    const token = loadAuthToken();
+    if (token) {
+      fetch('/api/auth/logout', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${token}` },
+      }).catch(() => {});
+    }
     setUser(null);
     localStorage.removeItem(AUTH_STORAGE_KEY);
+    localStorage.removeItem(AUTH_TOKEN_KEY);
   }, []);
+
+  useEffect(() => {
+    const token = loadAuthToken();
+    if (!token) return;
+    fetch('/api/auth/me', {
+      headers: { Authorization: `Bearer ${token}` },
+      cache: 'no-store',
+    })
+      .then((res) => (res.status === 401 ? null : res.json()))
+      .then((data) => {
+        if (data === null) {
+          handleLogout();
+        } else if (data?.user) {
+          setUser(data.user as AuthUser);
+          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data.user));
+        }
+      })
+      .catch(() => {
+        /* giữ session local nếu mạng tạm gián đoạn */
+      });
+  }, [handleLogout]);
 
   const hostContext = useMemo<HostContext | null>(() => {
     if (!activeRemote || !user) return null;
@@ -202,18 +285,12 @@ export const App: React.FC = () => {
                 variant="secondary"
                 size="sm"
                 label="← Quay lại"
-                onClick={() => openRemote(null)}
+                onClick={() => (view === 'preview' && activeName ? openAdmin(activeName) : openRemote(null))}
               />
             )}
           </HStack>
 
           <HStack vAlign="center" gap={4} wrap="wrap">
-            <Button
-              variant={view === 'admin' ? 'primary' : 'secondary'}
-              size="sm"
-              label="Admin"
-              onClick={openAdmin}
-            />
             {registryError && (
               <HStack vAlign="center" gap={1.5}>
                 <StatusDot variant="error" label="Registry lỗi" />
@@ -222,26 +299,91 @@ export const App: React.FC = () => {
                 </Text>
               </HStack>
             )}
-            <Text type="supporting" color="secondary">
-              {user.name} ({user.role})
-            </Text>
-            <Button variant="ghost" size="sm" label="Đăng xuất" onClick={handleLogout} />
+            <DropdownMenu
+              alignment="end"
+              renderTrigger={(triggerProps) => (
+                <button
+                  type="button"
+                  {...triggerProps}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    border: 'none',
+                    background: 'transparent',
+                    cursor: 'pointer',
+                    padding: '4px 8px',
+                    borderRadius: 8,
+                  }}
+                >
+                  <Avatar
+                    name={user.name}
+                    src={user.avatar_url || undefined}
+                    size="sm"
+                    shape="circle"
+                    tooltip={false}
+                  />
+                  <VStack gap={0} align="start">
+                    <Text weight="semibold" size="sm">
+                      {user.name}
+                    </Text>
+                    <Text type="supporting" color="secondary">
+                      {user.email} · {user.role}
+                    </Text>
+                  </VStack>
+                </button>
+              )}
+              items={[
+                {
+                  label: 'Chuyển sang Admin',
+                  onClick: () => openAdmin(null),
+                },
+                { type: 'divider' },
+                {
+                  label: 'Đăng xuất',
+                  variant: 'destructive',
+                  onClick: handleLogout,
+                },
+              ]}
+            />
           </HStack>
         </HStack>
       </header>
 
       <main className="host-main">
         {view === 'admin' ? (
-          <AdminPage onOpenApp={openRemote} />
+          <AdminPage
+            selectedAppName={activeName}
+            user={{ id: user.id, name: user.name, role: user.role }}
+            onSelectAdminApp={(name) => openAdmin(name)}
+            onOpenApp={openRemote}
+            onNotify={notify}
+          />
         ) : loading && remotes.length === 0 ? (
           <VStack hAlign="center" vAlign="center" minHeight={300}>
             <Spinner size="lg" label="Đang kết nối registry..." />
           </VStack>
         ) : activeRemote && hostContext ? (
-          <RemoteAppView remote={activeRemote} host={hostContext} />
+          <VStack gap={3}>
+            {view === 'preview' && previewVersion && (
+              <Banner
+                status="info"
+                title={`Chế độ Preview: ${activeRemote.label} (${previewVersion})`}
+                description="Bạn đang trải nghiệm bản build này mà chưa thay đổi version đang chạy chính thức."
+                endContent={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="← Quay lại Admin"
+                    onClick={() => openAdmin(activeRemote.name)}
+                  />
+                }
+              />
+            )}
+            <RemoteAppView remote={activeRemote} host={hostContext} />
+          </VStack>
         ) : (
-          <VStack gap={4} maxWidth={1120} width="100%" className="manager-center">
-            <Heading level={3}>Ứng dụng</Heading>
+          <VStack gap={4} width="100%">
             <RemoteManager
               remotes={remotes}
               registryError={registryError}

@@ -12,15 +12,23 @@ use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
 
 use crate::domain::version::{is_valid_app_name, DomainError};
+use crate::repository::sqlite_repo::SqliteVersionRepository;
 use crate::service::commands::{now_ms, PublishBuildInput, VersionService};
 
 #[derive(Clone)]
 pub struct AppState {
     pub service: Arc<VersionService>,
+    pub repo: Arc<SqliteVersionRepository>,
     pub runtime_remotes: Arc<Mutex<HashMap<String, RuntimeRemote>>>,
     pub ttl_ms: i64,
     pub fallback_origin: String,
     pub remotes_dir: PathBuf,
+}
+
+#[derive(Debug, Deserialize)]
+pub struct LoginInput {
+    pub email: String,
+    pub password: String,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -298,6 +306,56 @@ async fn activate_app_version(
     }
 }
 
+/// POST /api/auth/login
+async fn auth_login(State(state): State<AppState>, Json(input): Json<LoginInput>) -> Response {
+    match state.repo.authenticate(&input.email, &input.password) {
+        Ok((token, user)) => Json(serde_json::json!({
+            "ok": true,
+            "token": token,
+            "user": user,
+        }))
+        .into_response(),
+        Err(err) => (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "ok": false, "error": err.to_string() })),
+        )
+            .into_response(),
+    }
+}
+
+fn bearer_token(headers: &HeaderMap) -> Option<String> {
+    let raw = headers.get(header::AUTHORIZATION)?.to_str().ok()?;
+    raw.strip_prefix("Bearer ").map(|s| s.trim().to_string())
+}
+
+/// GET /api/auth/me
+async fn auth_me(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    let Some(token) = bearer_token(&headers) else {
+        return (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "ok": false, "error": "Chưa đăng nhập" })),
+        )
+            .into_response();
+    };
+    match state.repo.get_session_user(&token) {
+        Ok(Some(user)) => Json(serde_json::json!({ "ok": true, "user": user })).into_response(),
+        Ok(None) => (
+            StatusCode::UNAUTHORIZED,
+            Json(serde_json::json!({ "ok": false, "error": "Phiên đăng nhập hết hạn" })),
+        )
+            .into_response(),
+        Err(err) => err.into_response(),
+    }
+}
+
+/// POST /api/auth/logout
+async fn auth_logout(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if let Some(token) = bearer_token(&headers) {
+        let _ = state.repo.delete_session(&token);
+    }
+    Json(serde_json::json!({ "ok": true })).into_response()
+}
+
 /// DELETE /api/apps/:name/versions/:version — xoá 1 version của app
 async fn delete_app_version(
     State(state): State<AppState>,
@@ -318,6 +376,9 @@ pub fn build_router(state: AppState, dist_dir: PathBuf) -> Router {
     let spa_service = ServeDir::new(&dist_dir).not_found_service(ServeFile::new(index_html));
 
     Router::new()
+        .route("/api/auth/login", post(auth_login))
+        .route("/api/auth/me", get(auth_me))
+        .route("/api/auth/logout", post(auth_logout))
         .route("/api/remotes", get(list_remotes))
         .route("/api/remotes/publish", post(publish_remote))
         .route("/api/remotes/register", post(register_remote))
