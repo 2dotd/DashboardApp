@@ -2,13 +2,11 @@ import { defineConfig } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
 import mfConfig from './module-federation.config';
-import { pluginSelfRegister } from './scripts/selfRegisterPlugin.mjs';
 
 export default defineConfig({
   plugins: [
     pluginReact(),
     pluginModuleFederation(mfConfig),
-    pluginSelfRegister(),
   ],
   server: {
     port: 3003,

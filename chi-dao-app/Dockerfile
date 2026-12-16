@@ -21,6 +21,5 @@ ENV REGISTRY_URL="http://dashboard"
 
 COPY --from=builder /app/dist ./dist
 COPY remote.meta.json ./remote.meta.json
-COPY scripts/publish.mjs ./scripts/publish.mjs
 
-CMD ["node", "scripts/publish.mjs"]
+CMD ["node", "--input-type=module", "-e", "import fs from 'node:fs/promises'; import path from 'node:path'; const walk = async (d, b = d, o = []) => { for (const e of await fs.readdir(d, { withFileTypes: true })) { const a = path.join(d, e.name); if (e.isDirectory()) await walk(a, b, o); else if (e.isFile()) o.push({ path: path.relative(b, a).split(path.sep).join('/'), data: (await fs.readFile(a)).toString('base64') }); } return o; }; const meta = JSON.parse(await fs.readFile('remote.meta.json', 'utf8')); const files = await walk('dist'); const url = `${(process.env.REGISTRY_URL ?? 'http://dashboard').replace(/\\/+$/, '')}/api/artifacts/publish`; const r = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...meta, files }) }); if (!r.ok) { console.error(await r.text()); process.exit(1); } console.log('[publish] OK:', meta.name);"]

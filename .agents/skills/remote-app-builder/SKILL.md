@@ -23,7 +23,8 @@ Mỗi khi tạo mới hoặc chỉnh sửa bất kỳ file nào trong một app 
    ```
 2. **Publish ngay lên Dashboard**:
    - **Ưu tiên dùng MCP `dashboard-app`**: gọi tool `publish_remote` với `{ "appDir": "<appDir>" }` (ví dụ `"agent-app"`, `"chi-dao-app"`, `"orders-app"`).
-   - **Hoặc nếu chạy CLI**: `cd <appDir> && node scripts/publish.mjs` (với `REGISTRY_URL=http://localhost:3001`).
+   - **Hoặc nếu chạy CLI**: `cd <appDir> && node ../mcp/src/cli/publish.mjs .` (với `REGISTRY_URL=http://localhost:3001`).
+   - **Tuyệt đối KHÔNG tạo thư mục `scripts/`** (`publish.mjs` hay `selfRegisterPlugin.mjs`) bên trong app con — mọi logic publish/register đã gom tập trung trong `mcp/`.
 3. **Xác nhận**:
    - Gọi MCP `list_remotes` hoặc `dashboard_status` để kiểm tra app và version mới đã lên Dashboard (`http://localhost:3001`).
 
@@ -49,9 +50,6 @@ Cấu trúc chuẩn của một app con:
 ├── remote.meta.json
 ├── Dockerfile
 ├── nginx.conf
-├── scripts/
-│   ├── publish.mjs
-│   └── selfRegisterPlugin.mjs
 └── src/
     ├── index.tsx           # Async boundary: import('./bootstrap')
     ├── bootstrap.tsx       # Standalone mount cho dev/preview độc lập

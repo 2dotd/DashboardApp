@@ -6,7 +6,7 @@
   "scripts": {
     "dev": "rsbuild dev --open",
     "build": "rsbuild build",
-    "publish:remote": "node scripts/publish.mjs",
+    "publish:remote": "node ../mcp/src/cli/publish.mjs .",
     "build:publish": "npm run build && npm run publish:remote",
     "preview": "rsbuild preview",
     "typecheck": "tsc --noEmit"

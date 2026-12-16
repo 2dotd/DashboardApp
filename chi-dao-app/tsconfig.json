@@ -18,5 +18,5 @@
       "@/*": ["src/*"]
     }
   },
-  "include": ["src", "scripts", "remote.meta.json", "rsbuild.config.ts", "module-federation.config.ts"]
+  "include": ["src", "remote.meta.json", "rsbuild.config.ts", "module-federation.config.ts"]
 }
