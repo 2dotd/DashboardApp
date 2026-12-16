@@ -1,7 +1,6 @@
 import type { ModuleFederationOptions } from '@module-federation/rsbuild-plugin';
 import meta from './remote.meta.json';
 
-// `name` và `exposes` lấy từ remote.meta.json -> luôn khớp với thông tin tự đăng ký lên Dashboard
 const mfConfig: ModuleFederationOptions = {
   name: meta.name,
   exposes: {

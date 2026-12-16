@@ -1,0 +1,11 @@
+{
+  "name": "remote_artifact_example",
+  "label": "Artifact Example",
+  "exposedModule": "./App",
+  "description": "Template trống để dựng artifact mới (Module Federation + SQLite3 + Astryx).",
+  "version": "1.0.0",
+  "owner": "Platform Team",
+  "icon": "🧩",
+  "color": "#2563eb",
+  "tags": ["template", "sqlite"]
+}

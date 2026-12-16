@@ -4,10 +4,7 @@ import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
 import mfConfig from './module-federation.config';
 
 export default defineConfig({
-  plugins: [
-    pluginReact(),
-    pluginModuleFederation(mfConfig),
-  ],
+  plugins: [pluginReact(), pluginModuleFederation(mfConfig)],
   server: {
     port: 3002,
     headers: {
@@ -30,6 +27,6 @@ export default defineConfig({
     },
   },
   html: {
-    title: 'Agent App — Module Federation Remote',
+    title: 'Artifact Example',
   },
 });

@@ -1,3 +1,4 @@
+import { registerDaggerBuildTool } from './dagger-build.mjs';
 import { registerDashboardStatusTool } from './dashboard-status.mjs';
 import { registerListRemotesTool } from './list-remotes.mjs';
 import { registerPublishRemoteTool } from './publish-remote.mjs';
@@ -12,4 +13,5 @@ export function registerAllTools(server) {
   registerPublishRemoteTool(server);
   registerUnregisterRemoteTool(server);
   registerScaffoldRemoteConfigTool(server);
+  registerDaggerBuildTool(server);
 }
