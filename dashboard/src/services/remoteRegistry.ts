@@ -4,7 +4,8 @@ import type {
   RegistryResponse,
   RemoteAppConfig,
   RemotesManifestFile,
-} from '../types/remote';
+} from '@/types/remote';
+import { api } from '@/services/api';
 
 const MANUAL_KEY = 'dashboard_host_manual_remotes_v2';
 const HIDDEN_KEY = 'dashboard_host_hidden_remotes_v2';
@@ -17,9 +18,7 @@ export function buildRemoteModuleId(name: string, exposedModule: string): string
 // Nguồn 1: Registry API — app con tự đăng ký khi khởi động
 // ---------------------------------------------------------------------------
 export async function fetchRegisteredRemotes(): Promise<RemoteAppConfig[]> {
-  const res = await fetch('/api/artifacts', { cache: 'no-store' });
-  if (!res.ok) throw new Error(`Registry HTTP ${res.status}`);
-  const data = (await res.json()) as RegistryResponse;
+  const data = await api.get<RegistryResponse>('/api/artifacts', { cache: 'no-store' });
   return (data.artifacts ?? data.remotes ?? []).map((r) => ({
     ...r,
     id: `registry:${r.name}`,
@@ -33,9 +32,7 @@ export async function fetchRegisteredRemotes(): Promise<RemoteAppConfig[]> {
 // ---------------------------------------------------------------------------
 export async function fetchStaticRemotes(): Promise<RemoteAppConfig[]> {
   try {
-    const res = await fetch('/remotes.json', { cache: 'no-store' });
-    if (!res.ok) return [];
-    const data = (await res.json()) as RemotesManifestFile;
+    const data = await api.get<RemotesManifestFile>('/remotes.json', { cache: 'no-store' });
     return (data.remotes ?? [])
       .filter((r) => r.name && r.entry)
       .map((r) => ({

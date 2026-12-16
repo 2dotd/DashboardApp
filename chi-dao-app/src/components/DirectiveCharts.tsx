@@ -8,7 +8,7 @@ import type { DauMucItem } from '../types/chidao';
 
 interface DirectiveChartsProps {
   rows: DauMucItem[];
-  onSelectDeadline: (key: string) => void;
+  onSelectDeadline?: (key: string) => void;
 }
 
 const CLOSED_STATUSES = new Set(['da_dong', 'hoan_thanh_cho_nghiem_thu', 'da_huy']);
@@ -27,31 +27,8 @@ function parseDayDiff(dateStr: string): number | null {
   return Math.round((target.getTime() - today.getTime()) / 86400_000);
 }
 
-export const DirectiveCharts: React.FC<DirectiveChartsProps> = ({ rows, onSelectDeadline }) => {
-  // 1. Hiệu quả báo cáo đúng hạn
-  const onTime = rows.filter((r) => r.tinh_trang_han === 'Nộp đúng hạn').length;
-  const late = rows.filter((r) => r.tinh_trang_han === 'Nộp trễ hạn').length;
-  const overdue = rows.filter((r) => r.tinh_trang_han === 'Quá hạn').length;
-  const dueTotal = onTime + late + overdue;
-  const onTimeRate = pct(onTime, dueTotal);
-
-  const reportSlices = [
-    { key: 'Nộp đúng hạn', label: 'Nộp đúng hạn', count: onTime, color: 'var(--color-data-green-3)' },
-    { key: 'Nộp trễ hạn', label: 'Nộp trễ hạn', count: late, color: 'var(--color-data-orange-3)' },
-    { key: 'Quá hạn', label: 'Quá hạn', count: overdue, color: 'var(--color-data-red-3)' },
-  ];
-
-  const radius = 40;
-  const circumference = 2 * Math.PI * radius;
-  let offset = 0;
-  const donutSegments = reportSlices.map((s) => {
-    const length = dueTotal ? (s.count / dueTotal) * circumference : 0;
-    const seg = { ...s, length, offset };
-    offset += length;
-    return seg;
-  });
-
-  // 2. Công việc theo mức độ ưu tiên (đang mở)
+export const DirectiveCharts: React.FC<DirectiveChartsProps> = ({ rows }) => {
+  // 1. Công việc theo mức độ ưu tiên (đang mở)
   const openRows = rows.filter((r) => !CLOSED_STATUSES.has(r.trang_thai));
   const p1 = openRows.filter((r) => r.uu_tien === 1).length;
   const p2 = openRows.filter((r) => r.uu_tien === 2).length;
@@ -92,85 +69,6 @@ export const DirectiveCharts: React.FC<DirectiveChartsProps> = ({ rows, onSelect
 
   return (
     <Grid columns={{ minWidth: 280 }} gap={4}>
-      <Card padding={4}>
-        <VStack gap={3}>
-          <VStack gap={0.5}>
-            <Heading level={3}>Hiệu quả báo cáo đúng hạn</Heading>
-            <Text type="supporting" color="secondary">
-              {dueTotal} mã đã đến hạn, gồm cả các mã quá hạn chưa ghi nhận nộp.
-            </Text>
-          </VStack>
-
-          <HStack vAlign="center" gap={4} wrap="wrap">
-            <svg width="116" height="116" viewBox="0 0 116 116" role="img" aria-label="Hiệu quả báo cáo đúng hạn">
-              <circle
-                cx="58"
-                cy="58"
-                r={radius}
-                fill="none"
-                stroke="var(--color-background-tertiary, #e2e8f0)"
-                strokeWidth="16"
-              />
-              {donutSegments.map((seg) => (
-                <circle
-                  key={seg.key}
-                  cx="58"
-                  cy="58"
-                  r={radius}
-                  fill="none"
-                  stroke={seg.color}
-                  strokeWidth="16"
-                  strokeDasharray={`${seg.length} ${circumference - seg.length}`}
-                  strokeDashoffset={-seg.offset}
-                  transform="rotate(-90 58 58)"
-                  style={{ cursor: 'pointer' }}
-                  onClick={() => onSelectDeadline(seg.key)}
-                />
-              ))}
-              <text
-                x="58"
-                y="54"
-                textAnchor="middle"
-                fontSize="15"
-                fontWeight="700"
-                fill="var(--color-text-primary, #0f172a)"
-              >
-                {onTimeRate}
-              </text>
-              <text
-                x="58"
-                y="70"
-                textAnchor="middle"
-                fontSize="10"
-                fill="var(--color-text-secondary, #64748b)"
-              >
-                đúng hạn
-              </text>
-            </svg>
-
-            <VStack gap={1.5}>
-              {reportSlices.map((s) => (
-                <button
-                  key={s.key}
-                  type="button"
-                  onClick={() => onSelectDeadline(s.key)}
-                  style={{ border: 'none', background: 'transparent', padding: 0, cursor: 'pointer', textAlign: 'left' }}
-                >
-                  <HStack vAlign="center" gap={2}>
-                    <svg width="10" height="10" aria-hidden="true">
-                      <rect width="10" height="10" rx="3" fill={s.color} />
-                    </svg>
-                    <Text>
-                      {s.label}: <strong>{s.count}</strong>
-                    </Text>
-                  </HStack>
-                </button>
-              ))}
-            </VStack>
-          </HStack>
-        </VStack>
-      </Card>
-
       <Card padding={4}>
         <VStack gap={3}>
           <VStack gap={0.5}>

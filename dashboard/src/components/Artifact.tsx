@@ -3,9 +3,9 @@ import { Banner } from '@astryxdesign/core/Banner';
 import { Card } from '@astryxdesign/core/Card';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { VStack } from '@astryxdesign/core/Stack';
-import type { HostContext, RemoteAppConfig } from '../types/remote';
-import { fetchRemoteComponent } from '../services/remoteRegistry';
-import { ErrorBoundary } from './ErrorBoundary';
+import type { HostContext, RemoteAppConfig } from '@/types/remote';
+import { fetchRemoteComponent } from '@/services/remoteRegistry';
+import { ErrorBoundary } from '@/components/ErrorBoundary';
 
 interface ArtifactProps {
   artifact: RemoteAppConfig;

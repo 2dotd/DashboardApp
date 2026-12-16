@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { Avatar } from '@astryxdesign/core/Avatar';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
@@ -7,7 +8,7 @@ import { Spinner } from '@astryxdesign/core/Spinner';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
-import type { HostContext, RemoteAppConfig } from './types/remote';
+import type { HostContext, RemoteAppConfig } from '@/types/remote';
 import {
   fetchRegisteredRemotes,
   fetchStaticRemotes,
@@ -15,11 +16,13 @@ import {
   loadManualRemotes,
   mergeRemotes,
   syncRemotesWithRuntime,
-} from './services/remoteRegistry';
-import { AdminPage } from './components/AdminPage';
-import { LoginPage, type AuthUser } from './components/LoginPage';
-import { Artifact } from './components/Artifact';
-import { RemoteManager } from './components/RemoteManager';
+} from '@/services/remoteRegistry';
+import { ApiError } from '@/services/api';
+import { getMe, logout } from '@/services/authService';
+import { ArtifactAdminPage } from '@/components/ArtifactAdminPage';
+import { LoginPage, type AuthUser } from '@/components/LoginPage';
+import { Artifact } from '@/components/Artifact';
+import { ArtifactManagement } from '@/components/ArtifactManagement';
 import './App.css';
 
 const POLL_MS = 5000;
@@ -83,12 +86,8 @@ function readRouteFromUrl(): {
 
 export const App: React.FC = () => {
   const [user, setUser] = useState<AuthUser | null>(() => loadAuthUser());
-  const [registry, setRegistry] = useState<RemoteAppConfig[]>([]);
-  const [statics, setStatics] = useState<RemoteAppConfig[]>([]);
   const [manual] = useState<RemoteAppConfig[]>(() => loadManualRemotes());
   const [hidden] = useState<string[]>(() => loadHiddenNames());
-  const [registryError, setRegistryError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
   const initialRoute = readRouteFromUrl();
   const [view, setView] = useState<'home' | 'admin' | 'app' | 'preview'>(initialRoute.view);
   const [activeName, setActiveName] = useState<string | null>(initialRoute.appName);
@@ -136,41 +135,40 @@ export const App: React.FC = () => {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
   }, []);
 
+  const { data: statics = [] } = useQuery({
+    queryKey: ['static-artifacts'],
+    queryFn: fetchStaticRemotes,
+  });
+
+  const {
+    data: registry = [],
+    error: registryQueryError,
+    isLoading: loading,
+  } = useQuery({
+    queryKey: ['artifacts'],
+    queryFn: fetchRegisteredRemotes,
+    refetchInterval: POLL_MS,
+  });
+
+  const registryError = registryQueryError
+    ? registryQueryError instanceof Error
+      ? registryQueryError.message
+      : String(registryQueryError)
+    : null;
+
   useEffect(() => {
-    let alive = true;
-    fetchStaticRemotes().then((list) => alive && setStatics(list));
-
-    const tick = async () => {
-      try {
-        const list = await fetchRegisteredRemotes();
-        if (!alive) return;
-        setRegistry(list);
-        setRegistryError(null);
-
-        for (const r of list) {
-          const prev = knownStatus.current.get(r.name);
-          if (prev === undefined && initialized.current && r.status === 'online') {
-            notify(`App con "${r.label}" vừa tự đăng ký vào Dashboard`, 'success');
-          } else if (prev && prev !== r.status) {
-            notify(`"${r.label}" chuyển sang ${r.status}`, r.status === 'online' ? 'success' : 'warning');
-          }
-          knownStatus.current.set(r.name, r.status);
-        }
-        initialized.current = true;
-      } catch (err) {
-        if (alive) setRegistryError(err instanceof Error ? err.message : String(err));
-      } finally {
-        if (alive) setLoading(false);
+    if (loading) return;
+    for (const r of registry) {
+      const prev = knownStatus.current.get(r.name);
+      if (prev === undefined && initialized.current && r.status === 'online') {
+        notify(`App con "${r.label}" vừa tự đăng ký vào Dashboard`, 'success');
+      } else if (prev && prev !== r.status) {
+        notify(`"${r.label}" chuyển sang ${r.status}`, r.status === 'online' ? 'success' : 'warning');
       }
-    };
-
-    tick();
-    const timer = setInterval(tick, POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [notify]);
+      knownStatus.current.set(r.name, r.status);
+    }
+    initialized.current = true;
+  }, [registry, loading, notify]);
 
   const remotes = useMemo(
     () => mergeRemotes(registry, manual, statics, hidden),
@@ -210,39 +208,38 @@ export const App: React.FC = () => {
     localStorage.setItem(AUTH_TOKEN_KEY, token);
   }, []);
 
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+  });
+
   const handleLogout = useCallback(() => {
-    const token = loadAuthToken();
-    if (token) {
-      fetch('/api/auth/logout', {
-        method: 'POST',
-        headers: { Authorization: `Bearer ${token}` },
-      }).catch(() => {});
+    if (loadAuthToken()) {
+      logoutMutation.mutate();
     }
     setUser(null);
     localStorage.removeItem(AUTH_STORAGE_KEY);
     localStorage.removeItem(AUTH_TOKEN_KEY);
-  }, []);
+  }, [logoutMutation]);
+
+  const authToken = loadAuthToken();
+  const { data: meData, error: meError } = useQuery({
+    queryKey: ['auth-me', authToken],
+    queryFn: getMe,
+    enabled: Boolean(authToken),
+  });
 
   useEffect(() => {
-    const token = loadAuthToken();
-    if (!token) return;
-    fetch('/api/auth/me', {
-      headers: { Authorization: `Bearer ${token}` },
-      cache: 'no-store',
-    })
-      .then((res) => (res.status === 401 ? null : res.json()))
-      .then((data) => {
-        if (data === null) {
-          handleLogout();
-        } else if (data?.user) {
-          setUser(data.user as AuthUser);
-          localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(data.user));
-        }
-      })
-      .catch(() => {
-        /* giữ session local nếu mạng tạm gián đoạn */
-      });
-  }, [handleLogout]);
+    if (meData?.user) {
+      setUser(meData.user);
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(meData.user));
+    }
+  }, [meData]);
+
+  useEffect(() => {
+    if (meError instanceof ApiError && meError.status === 401) {
+      handleLogout();
+    }
+  }, [meError, handleLogout]);
 
   const hostContext = useMemo<HostContext | null>(() => {
     if (!activeRemote || !user) return null;
@@ -354,7 +351,7 @@ export const App: React.FC = () => {
 
       <main className="host-main">
         {view === 'admin' ? (
-          <AdminPage
+          <ArtifactAdminPage
             selectedAppName={activeName}
             user={{ id: user.id, name: user.name, role: user.role }}
             onSelectAdminApp={(name) => openAdmin(name)}
@@ -386,7 +383,7 @@ export const App: React.FC = () => {
           </VStack>
         ) : (
           <VStack gap={4} width="100%">
-            <RemoteManager
+            <ArtifactManagement
               remotes={remotes}
               registryError={registryError}
               onSelectRemote={openRemote}

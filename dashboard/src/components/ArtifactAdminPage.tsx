@@ -1,4 +1,5 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Badge } from '@astryxdesign/core/Badge';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -8,32 +9,16 @@ import { Selector } from '@astryxdesign/core/Selector';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
-import type { HostContext, RemoteAppConfig } from '../types/remote';
-import { Artifact } from './Artifact';
+import type { AdminAppOverview } from '@/types/artifact';
+import type { HostContext, RemoteAppConfig } from '@/types/remote';
+import {
+  activateArtifactVersion,
+  deleteArtifactVersion,
+  fetchAdminOverview,
+} from '@/services/artifactService';
+import { Artifact } from '@/components/Artifact';
 
-interface AppArtifactItem {
-  id: string;
-  app_name: string;
-  version: string;
-  state: 'active' | 'archived';
-  bundle_hash: string;
-  file_count: number;
-  created_at: number;
-}
-
-interface AdminAppOverview {
-  name: string;
-  label: string;
-  description?: string;
-  color?: string;
-  exposed_module: string;
-  owner: string;
-  active_version: string;
-  entry: string;
-  versions: AppArtifactItem[];
-}
-
-interface AdminPageProps {
+interface ArtifactAdminPageProps {
   selectedAppName: string | null;
   user: { id: string; name: string; role: string };
   onSelectAdminApp: (name: string | null) => void;
@@ -55,41 +40,37 @@ function pickCardVariant(color: string | undefined, index: number): CardVariant 
   return CARD_VARIANTS[index % CARD_VARIANTS.length];
 }
 
-export const AdminPage: React.FC<AdminPageProps> = ({
+export const ArtifactAdminPage: React.FC<ArtifactAdminPageProps> = ({
   selectedAppName,
   user,
   onSelectAdminApp,
   onOpenApp,
   onNotify,
 }) => {
-  const [apps, setApps] = useState<AdminAppOverview[]>([]);
-  const [loading, setLoading] = useState(true);
+  const queryClient = useQueryClient();
   const [previewArtifact, setPreviewArtifact] = useState<string | null>(null);
 
   useEffect(() => {
     setPreviewArtifact(null);
   }, [selectedAppName]);
 
-  const loadOverview = useCallback(async () => {
-    try {
-      setLoading(true);
-      const res = await fetch('/api/admin/overview', { cache: 'no-store' });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error ?? `HTTP ${res.status}`);
-      setApps(Array.isArray(data.artifacts) ? data.artifacts : Array.isArray(data.apps) ? data.apps : []);
-    } catch (err) {
-      onNotify(
-        err instanceof Error ? err.message : 'Không tải được danh sách artifact từ core',
-        'error',
-      );
-    } finally {
-      setLoading(false);
-    }
-  }, [onNotify]);
+  const {
+    data: overviewData,
+    isLoading: loading,
+    refetch: loadOverview,
+  } = useQuery({
+    queryKey: ['admin-overview'],
+    queryFn: fetchAdminOverview,
+  });
 
-  useEffect(() => {
-    loadOverview();
-  }, [loadOverview]);
+  const apps: AdminAppOverview[] = useMemo(() => {
+    if (!overviewData) return [];
+    return Array.isArray(overviewData.artifacts)
+      ? overviewData.artifacts
+      : Array.isArray(overviewData.apps)
+        ? overviewData.apps
+        : [];
+  }, [overviewData]);
 
   const selectedApp = selectedAppName
     ? apps.find((a) => a.name === selectedAppName) ?? null
@@ -102,41 +83,47 @@ export const AdminPage: React.FC<AdminPageProps> = ({
     }
   }, [selectedApp, previewArtifact]);
 
-  const handleActivate = async (appName: string, artifact: string) => {
-    try {
-      const res = await fetch(
-        `/api/artifacts/${encodeURIComponent(appName)}/versions/${encodeURIComponent(artifact)}/activate`,
-        { method: 'POST' },
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error ?? `HTTP ${res.status}`);
+  const activateMutation = useMutation({
+    mutationFn: activateArtifactVersion,
+    onSuccess: async (_data, { appName, artifact }) => {
       onNotify(`Đã chuyển ${appName} sang chạy ${artifact}`, 'success');
-      await loadOverview();
-    } catch (err) {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['artifacts'] }),
+      ]);
+    },
+    onError: (err) => {
       onNotify(
         err instanceof Error ? err.message : 'Không thể kích hoạt artifact',
         'error',
       );
-    }
-  };
+    },
+  });
 
-  const handleDeleteArtifact = async (appName: string, artifact: string) => {
-    try {
-      const res = await fetch(
-        `/api/artifacts/${encodeURIComponent(appName)}/versions/${encodeURIComponent(artifact)}`,
-        { method: 'DELETE' },
-      );
-      const data = await res.json();
-      if (!res.ok) throw new Error(data?.error ?? `HTTP ${res.status}`);
+  const deleteMutation = useMutation({
+    mutationFn: deleteArtifactVersion,
+    onSuccess: async (_data, { appName, artifact }) => {
       setPreviewArtifact(selectedApp?.active_version ?? null);
       onNotify(`Đã xoá ${appName}@${artifact}`, 'info');
-      await loadOverview();
-    } catch (err) {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-overview'] }),
+        queryClient.invalidateQueries({ queryKey: ['artifacts'] }),
+      ]);
+    },
+    onError: (err) => {
       onNotify(
         err instanceof Error ? err.message : 'Không thể xoá artifact',
         'error',
       );
-    }
+    },
+  });
+
+  const handleActivate = (appName: string, artifact: string) => {
+    activateMutation.mutate({ appName, artifact });
+  };
+
+  const handleDeleteArtifact = (appName: string, artifact: string) => {
+    deleteMutation.mutate({ appName, artifact });
   };
 
   const previewRemote = useMemo<RemoteAppConfig | null>(() => {
@@ -246,7 +233,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
               />
             </>
           )}
-          <Button variant="ghost" size="sm" label="Làm mới" onClick={loadOverview} />
+          <Button variant="ghost" size="sm" label="Làm mới" onClick={() => void loadOverview()} />
         </HStack>
       </HStack>
 
@@ -256,9 +243,7 @@ export const AdminPage: React.FC<AdminPageProps> = ({
         </VStack>
       ) : apps.length === 0 ? (
         <Card padding={5}>
-          <Text color="secondary">
-            Chưa có app nào được publish artifact. Chạy <code>docker compose up -d --build</code> để các app con đẩy build lên.
-          </Text>
+          <Text color="secondary">Chưa có artifact nào.</Text>
         </Card>
       ) : selectedApp ? (
         previewRemote && previewHost ? (

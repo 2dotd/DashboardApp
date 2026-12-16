@@ -5,9 +5,9 @@ import { Grid } from '@astryxdesign/core/Grid';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
-import type { RemoteAppConfig } from '../types/remote';
+import type { RemoteAppConfig } from '@/types/remote';
 
-interface RemoteManagerProps {
+interface ArtifactManagementProps {
   remotes: RemoteAppConfig[];
   registryError: string | null;
   onSelectRemote: (name: string) => void;
@@ -34,7 +34,7 @@ function pickCardVariant(remote: RemoteAppConfig, index: number): CardVariant {
   return CARD_VARIANTS[index % CARD_VARIANTS.length];
 }
 
-export const RemoteManager: React.FC<RemoteManagerProps> = ({
+export const ArtifactManagement: React.FC<ArtifactManagementProps> = ({
   remotes,
   registryError,
   onSelectRemote,
@@ -53,9 +53,7 @@ export const RemoteManager: React.FC<RemoteManagerProps> = ({
 
       {visibleRemotes.length === 0 ? (
         <Card padding={5}>
-          <Text color="secondary">
-            Chưa có app con nào. Chạy <code>docker compose up -d</code> để các app con tự đẩy build lên Dashboard.
-          </Text>
+          <Text color="secondary">Chưa có artifact nào.</Text>
         </Card>
       ) : (
         <Grid columns={{ minWidth: 260 }} gap={4}>

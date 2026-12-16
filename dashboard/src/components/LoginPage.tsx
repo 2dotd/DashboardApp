@@ -1,4 +1,5 @@
 import React, { useState } from 'react';
+import { useMutation } from '@tanstack/react-query';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
@@ -6,14 +7,10 @@ import { Heading } from '@astryxdesign/core/Heading';
 import { VStack } from '@astryxdesign/core/Stack';
 import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
+import { login } from '@/services/authService';
+import type { AuthUser } from '@/types/auth';
 
-export interface AuthUser {
-  id: string;
-  name: string;
-  email: string;
-  role: string;
-  avatar_url?: string;
-}
+export type { AuthUser };
 
 interface LoginPageProps {
   onLogin: (user: AuthUser, token: string) => void;
@@ -22,35 +19,31 @@ interface LoginPageProps {
 export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const loginMutation = useMutation({
+    mutationFn: login,
+    onSuccess: (data) => {
+      if (!data?.user || !data?.token) {
+        setError('Phản hồi đăng nhập không hợp lệ.');
+        return;
+      }
+      onLogin(data.user, String(data.token));
+    },
+    onError: (err) => {
+      setError(err instanceof Error ? err.message : 'Đăng nhập thất bại.');
+    },
+  });
+
+  const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     const trimmedEmail = email.trim().toLowerCase();
     if (!trimmedEmail || !password) {
       setError('Vui lòng nhập đầy đủ email và mật khẩu.');
       return;
     }
-
-    try {
-      setSubmitting(true);
-      setError(null);
-      const res = await fetch('/api/auth/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: trimmedEmail, password }),
-      });
-      const data = await res.json().catch(() => ({}));
-      if (!res.ok || !data?.user || !data?.token) {
-        throw new Error(data?.error ?? `HTTP ${res.status}`);
-      }
-      onLogin(data.user as AuthUser, String(data.token));
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Đăng nhập thất bại.');
-    } finally {
-      setSubmitting(false);
-    }
+    setError(null);
+    loginMutation.mutate({ email: trimmedEmail, password });
   };
 
   const fillDemo = () => {
@@ -106,7 +99,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                   type="submit"
                   variant="primary"
                   label="Đăng nhập vào Dashboard"
-                  isLoading={submitting}
+                  isLoading={loginMutation.isPending}
                 />
                 <Button
                   type="button"

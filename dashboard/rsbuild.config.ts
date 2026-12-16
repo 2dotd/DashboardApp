@@ -7,6 +7,11 @@ import { remotesStaticMiddleware } from './server/remotesStore.mjs';
 
 export default defineConfig({
   plugins: [pluginReact(), pluginModuleFederation(mfConfig)],
+  resolve: {
+    alias: {
+      '@': './src',
+    },
+  },
   server: {
     port: 3001,
     headers: {
