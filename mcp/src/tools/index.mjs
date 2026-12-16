@@ -1,3 +1,4 @@
+import { registerCleanArtifactsTool } from './clean-artifacts.mjs';
 import { registerDaggerBuildTool } from './dagger-build.mjs';
 import { registerDashboardStatusTool } from './dashboard-status.mjs';
 import { registerListRemotesTool } from './list-remotes.mjs';
@@ -14,4 +15,5 @@ export function registerAllTools(server) {
   registerUnregisterRemoteTool(server);
   registerScaffoldRemoteConfigTool(server);
   registerDaggerBuildTool(server);
+  registerCleanArtifactsTool(server);
 }
