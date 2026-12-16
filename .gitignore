@@ -17,6 +17,7 @@ node_modules/
 # ------------------------------------------------------- Build output (mọi app)
 # Cả 3 app đều build ra dist/ (dashboard, app-avm, app-cic)
 dist/
+target/
 build/
 out/
 .output/

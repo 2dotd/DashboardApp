@@ -119,6 +119,10 @@ export function syncRemotesWithRuntime(remotes: RemoteAppConfig[]): void {
 export async function fetchRemoteComponent<P extends object>(
   remote: RemoteAppConfig,
 ): Promise<{ default: React.ComponentType<P> }> {
+  // Đảm bảo remote đã được registerRemotes() trước khi loadRemote()
+  // (tránh lỗi #RUNTIME-004 khi React.lazy chạy trước useEffect).
+  syncRemotesWithRuntime([remote]);
+
   const moduleId = buildRemoteModuleId(remote.name, remote.exposedModule || './App');
   const mod = await loadRemote<{ default?: React.ComponentType<P> } | React.ComponentType<P>>(moduleId);
 

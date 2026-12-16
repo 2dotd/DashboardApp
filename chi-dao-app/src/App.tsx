@@ -33,6 +33,14 @@ const STATUS_META: Record<
   da_huy: { label: 'Đã huỷ', dot: 'neutral', next: 'chua_trien_khai' },
 };
 
+function deadlineBadgeVariant(state: string): 'error' | 'warning' | 'success' | 'info' | 'neutral' {
+  if (state === 'Quá hạn' || state === 'Nộp trễ hạn') return 'error';
+  if (state === 'Cần xác minh ngày nộp' || state === 'Chưa đủ căn cứ') return 'warning';
+  if (state === 'Nộp đúng hạn' || state === 'Còn hạn') return 'success';
+  if (state === 'Chưa đến hạn') return 'info';
+  return 'neutral';
+}
+
 export const App: React.FC<{ host?: HostContext }> = ({ host }) => {
   const [rows, setRows] = useState<DauMucItem[]>([]);
   const [loading, setLoading] = useState(true);
@@ -178,7 +186,12 @@ export const App: React.FC<{ host?: HostContext }> = ({ host }) => {
       key: 'han_hien_thi',
       header: 'Hạn',
       width: proportional(0.9, { minWidth: 100 }),
-      renderCell: (r) => <Text type="code">{r.han_hien_thi || '—'}</Text>,
+      renderCell: (r) => (
+        <VStack gap={1}>
+          <Text type="code">{r.han_hien_thi || '—'}</Text>
+          <Badge label={r.tinh_trang_han} variant={deadlineBadgeVariant(r.tinh_trang_han)} />
+        </VStack>
+      ),
     },
     {
       key: 'trang_thai',

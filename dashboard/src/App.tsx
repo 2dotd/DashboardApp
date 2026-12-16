@@ -15,6 +15,7 @@ import {
   mergeRemotes,
   syncRemotesWithRuntime,
 } from './services/remoteRegistry';
+import { AdminPage } from './components/AdminPage';
 import { LoginPage, type AuthUser } from './components/LoginPage';
 import { RemoteAppView } from './components/RemoteAppView';
 import { RemoteManager } from './components/RemoteManager';
@@ -39,10 +40,17 @@ interface ToastItem {
   level: 'info' | 'success' | 'warning' | 'error';
 }
 
-function readActiveNameFromUrl(): string | null {
-  if (typeof window === 'undefined') return null;
-  const match = window.location.pathname.match(/^\/app\/([^/]+)\/?$/);
-  return match ? decodeURIComponent(match[1]) : null;
+function readRouteFromUrl(): { view: 'home' | 'admin' | 'app'; appName: string | null } {
+  if (typeof window === 'undefined') return { view: 'home', appName: null };
+  const path = window.location.pathname;
+  if (path === '/admin' || path === '/admin/') {
+    return { view: 'admin', appName: null };
+  }
+  const match = path.match(/^\/app\/([^/]+)\/?$/);
+  if (match) {
+    return { view: 'app', appName: decodeURIComponent(match[1]) };
+  }
+  return { view: 'home', appName: null };
 }
 
 export const App: React.FC = () => {
@@ -53,12 +61,15 @@ export const App: React.FC = () => {
   const [hidden] = useState<string[]>(() => loadHiddenNames());
   const [registryError, setRegistryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
-  const [activeName, setActiveName] = useState<string | null>(() => readActiveNameFromUrl());
+  const initialRoute = readRouteFromUrl();
+  const [view, setView] = useState<'home' | 'admin' | 'app'>(initialRoute.view);
+  const [activeName, setActiveName] = useState<string | null>(initialRoute.appName);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const knownStatus = useRef<Map<string, string>>(new Map());
   const initialized = useRef(false);
 
   const openRemote = useCallback((name: string | null) => {
+    setView(name ? 'app' : 'home');
     setActiveName(name);
     const targetPath = name ? `/app/${encodeURIComponent(name)}` : '/';
     if (window.location.pathname !== targetPath) {
@@ -66,8 +77,20 @@ export const App: React.FC = () => {
     }
   }, []);
 
+  const openAdmin = useCallback(() => {
+    setView('admin');
+    setActiveName(null);
+    if (window.location.pathname !== '/admin') {
+      window.history.pushState(null, '', '/admin');
+    }
+  }, []);
+
   useEffect(() => {
-    const onPopState = () => setActiveName(readActiveNameFromUrl());
+    const onPopState = () => {
+      const r = readRouteFromUrl();
+      setView(r.view);
+      setActiveName(r.appName);
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -174,7 +197,7 @@ export const App: React.FC = () => {
               label="DashboardApp"
               onClick={() => openRemote(null)}
             />
-            {activeRemote && (
+            {(activeRemote || view === 'admin') && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -185,6 +208,12 @@ export const App: React.FC = () => {
           </HStack>
 
           <HStack vAlign="center" gap={4} wrap="wrap">
+            <Button
+              variant={view === 'admin' ? 'primary' : 'secondary'}
+              size="sm"
+              label="Admin"
+              onClick={openAdmin}
+            />
             {registryError && (
               <HStack vAlign="center" gap={1.5}>
                 <StatusDot variant="error" label="Registry lỗi" />
@@ -202,7 +231,9 @@ export const App: React.FC = () => {
       </header>
 
       <main className="host-main">
-        {loading && remotes.length === 0 ? (
+        {view === 'admin' ? (
+          <AdminPage onOpenApp={openRemote} />
+        ) : loading && remotes.length === 0 ? (
           <VStack hAlign="center" vAlign="center" minHeight={300}>
             <Spinner size="lg" label="Đang kết nối registry..." />
           </VStack>
