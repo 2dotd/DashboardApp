@@ -9,9 +9,11 @@ use std::sync::{Arc, Mutex};
 
 use api::routes::{build_router, AppState};
 use domain::strategy::AutoIncrementStrategy;
+use infrastructure::sqlite_access_policy_repo::SqliteAccessPolicyRepository;
 use infrastructure::sqlite_auth_repo::SqliteAuthRepository;
 use infrastructure::sqlite_db::open_sqlite_connection;
 use infrastructure::sqlite_version_repo::SqliteVersionRepository;
+use service::access_control_service::AccessControlService;
 use service::commands::VersionService;
 
 #[tokio::main]
@@ -43,17 +45,20 @@ async fn main() {
 
     let db_conn = open_sqlite_connection(&db_path).expect("Failed to open SQLite registry.db");
     let version_repo = Arc::new(SqliteVersionRepository::new(db_conn.clone()));
-    let auth_repo = Arc::new(SqliteAuthRepository::new(db_conn));
+    let auth_repo = Arc::new(SqliteAuthRepository::new(db_conn.clone()));
+    let access_policy_repo = Arc::new(SqliteAccessPolicyRepository::new(db_conn));
     let strategy = Arc::new(AutoIncrementStrategy);
     let service = Arc::new(VersionService::new(
         version_repo,
         strategy,
         remotes_dir.clone(),
     ));
+    let access_service = Arc::new(AccessControlService::new(access_policy_repo));
 
     let state = AppState {
         service,
         auth_repo,
+        access_service,
         runtime_remotes: Arc::new(Mutex::new(HashMap::new())),
         ttl_ms,
         fallback_origin,
@@ -125,6 +130,97 @@ mod tests {
         let remaining = service.get_app_with_versions("remote_demo", "").unwrap();
         assert_eq!(remaining.versions.len(), 1);
         assert_eq!(remaining.versions[0].version, "v1");
+
+        let _ = std::fs::remove_dir_all(&tmp);
+    }
+
+    #[test]
+    fn user_role_artifact_access_policy_matrix_and_validation() {
+        use domain::access_control::{AccessType, ArtifactAccessPolicy};
+        use service::access_control_service::UpsertAccessPolicyInput;
+
+        // 1. Domain matrix tests (ALLOW/BLOCK)
+        let allow_empty = ArtifactAccessPolicy::new(AccessType::Allow, vec![]).unwrap();
+        assert!(!allow_empty.can_access("remote_a"));
+
+        let allow_some = ArtifactAccessPolicy::new(
+            AccessType::Allow,
+            vec!["remote_a".to_string(), "remote_b".to_string()],
+        )
+        .unwrap();
+        assert!(allow_some.can_access("remote_a"));
+        assert!(allow_some.can_access("remote_b"));
+        assert!(!allow_some.can_access("remote_c"));
+
+        let block_empty = ArtifactAccessPolicy::new(AccessType::Block, vec![]).unwrap();
+        assert!(block_empty.can_access("remote_any_new"));
+
+        let block_some = ArtifactAccessPolicy::new(
+            AccessType::Block,
+            vec!["remote_a".to_string(), "remote_b".to_string()],
+        )
+        .unwrap();
+        assert!(!block_some.can_access("remote_a"));
+        assert!(!block_some.can_access("remote_b"));
+        assert!(block_some.can_access("remote_c"));
+
+        // Duplicate artifact_ids must fail validation
+        let dup = ArtifactAccessPolicy::new(
+            AccessType::Allow,
+            vec!["remote_a".to_string(), "remote_a".to_string()],
+        );
+        assert!(matches!(dup, Err(DomainError::InvalidPayload(_))));
+
+        // 2. Integration with SQLite + AccessControlService
+        let tmp = std::env::temp_dir().join(format!("acl-test-{}", service::commands::now_ms()));
+        let db_conn = open_sqlite_connection(&tmp.join("registry.db")).unwrap();
+        let version_repo = Arc::new(SqliteVersionRepository::new(db_conn.clone()));
+        let policy_repo = Arc::new(SqliteAccessPolicyRepository::new(db_conn));
+        let version_service = VersionService::new(version_repo, Arc::new(AutoIncrementStrategy), tmp.clone());
+        let access_service = AccessControlService::new(policy_repo);
+
+        // Publish 3 artifacts
+        version_service.publish_build(sample_publish("remote_1")).unwrap();
+        version_service.publish_build(sample_publish("remote_2")).unwrap();
+        version_service.publish_build(sample_publish("remote_3")).unwrap();
+
+        // Upsert ALLOW [remote_1, remote_2] for u-002 + editor
+        let saved = access_service
+            .upsert_policy(UpsertAccessPolicyInput {
+                user_id: "u-002".to_string(),
+                role_id: "editor".to_string(),
+                access_type: "ALLOW".to_string(),
+                artifact_ids: vec!["remote_1".to_string(), "remote_2".to_string()],
+            })
+            .unwrap();
+        assert_eq!(saved.access_type, AccessType::Allow);
+        assert!(access_service.can_access("u-002", Some("editor"), "remote_1").unwrap());
+        assert!(!access_service.can_access("u-002", Some("editor"), "remote_3").unwrap());
+
+        // No policy for u-002 + viewer -> Default Deny
+        assert!(!access_service.can_access("u-002", Some("viewer"), "remote_1").unwrap());
+
+        // Invalid access_type -> error
+        let bad_type = access_service.upsert_policy(UpsertAccessPolicyInput {
+            user_id: "u-002".to_string(),
+            role_id: "editor".to_string(),
+            access_type: "DENY_ALL".to_string(),
+            artifact_ids: vec![],
+        });
+        assert!(matches!(bad_type, Err(DomainError::InvalidPayload(_))));
+
+        // Non-existent artifact -> AppNotFound
+        let missing_artifact = access_service.upsert_policy(UpsertAccessPolicyInput {
+            user_id: "u-002".to_string(),
+            role_id: "editor".to_string(),
+            access_type: "ALLOW".to_string(),
+            artifact_ids: vec!["remote_missing".to_string()],
+        });
+        assert!(matches!(missing_artifact, Err(DomainError::AppNotFound(_))));
+
+        // Delete policy -> Default Deny
+        assert!(access_service.delete_policy("u-002", "editor").unwrap());
+        assert!(!access_service.can_access("u-002", Some("editor"), "remote_1").unwrap());
 
         let _ = std::fs::remove_dir_all(&tmp);
     }

@@ -48,7 +48,7 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
 
   const fillDemo = () => {
     setEmail('admin@dashboard.vn');
-    setPassword('admin123');
+    setPassword('123456');
     setError(null);
   };
 
@@ -109,10 +109,6 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                   onClick={fillDemo}
                 />
               </VStack>
-
-              <Text type="supporting" color="secondary">
-                Demo: <code>admin@dashboard.vn</code> / <code>admin123</code>
-              </Text>
             </VStack>
           </form>
         </Card>

@@ -268,6 +268,20 @@ export const App: React.FC = () => {
     return <LoginPage onLogin={handleLogin} />;
   }
 
+  if (view === 'admin') {
+    return (
+      <ArtifactAdminPage
+        selectedAppName={activeName}
+        user={{ id: user.id, name: user.name, role: user.role }}
+        onSelectAdminApp={(name) => openAdmin(name)}
+        onOpenApp={openRemote}
+        onBackHome={() => openRemote(null)}
+        onLogout={handleLogout}
+        onNotify={notify}
+      />
+    );
+  }
+
   return (
     <VStack minHeight="100vh" className="host-page">
       <header className="host-topbar">
@@ -279,7 +293,7 @@ export const App: React.FC = () => {
               label="DashboardApp"
               onClick={() => openRemote(null)}
             />
-            {(activeRemote || view === 'admin') && (
+            {activeRemote && (
               <Button
                 variant="secondary"
                 size="sm"
@@ -350,15 +364,7 @@ export const App: React.FC = () => {
       </header>
 
       <main className="host-main">
-        {view === 'admin' ? (
-          <ArtifactAdminPage
-            selectedAppName={activeName}
-            user={{ id: user.id, name: user.name, role: user.role }}
-            onSelectAdminApp={(name) => openAdmin(name)}
-            onOpenApp={openRemote}
-            onNotify={notify}
-          />
-        ) : loading && remotes.length === 0 ? (
+        {loading && remotes.length === 0 ? (
           <VStack hAlign="center" vAlign="center" minHeight={300}>
             <Spinner size="lg" label="Đang kết nối registry..." />
           </VStack>

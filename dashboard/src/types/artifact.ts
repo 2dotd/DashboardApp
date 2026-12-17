@@ -20,8 +20,34 @@ export interface AdminAppOverview {
   versions: AppArtifactItem[];
 }
 
+export interface AdminUserItem {
+  id: string;
+  email: string;
+  name: string;
+  role: string;
+  avatar_url: string;
+}
+
+export interface AdminRoleItem {
+  id: string;
+  name: string;
+  description: string;
+}
+
+export type AccessType = 'ALLOW' | 'BLOCK';
+
+export interface UserRolePolicyItem {
+  user_id: string;
+  role_id: string;
+  access_type: AccessType;
+  artifact_ids: string[];
+}
+
 export interface AdminOverviewResponse {
   ok?: boolean;
   artifacts?: AdminAppOverview[];
   apps?: AdminAppOverview[];
+  users?: AdminUserItem[];
+  roles?: AdminRoleItem[];
+  policies?: UserRolePolicyItem[];
 }

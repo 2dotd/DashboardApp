@@ -72,40 +72,73 @@ pub fn open_sqlite_connection(db_path: &Path) -> Result<SharedSqliteConn, Domain
             expires_at INTEGER NOT NULL,
             FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
         );
+        CREATE TABLE IF NOT EXISTS roles (
+            id TEXT PRIMARY KEY,
+            name TEXT NOT NULL,
+            description TEXT NOT NULL DEFAULT ''
+        );
+        CREATE TABLE IF NOT EXISTS user_roles (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            user_id TEXT NOT NULL,
+            role_id TEXT NOT NULL,
+            access_type TEXT NOT NULL DEFAULT 'ALLOW' CHECK(access_type IN ('ALLOW', 'BLOCK')),
+            artifact_ids TEXT NOT NULL DEFAULT '[]',
+            UNIQUE(user_id, role_id),
+            FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE,
+            FOREIGN KEY(role_id) REFERENCES roles(id) ON DELETE CASCADE
+        );
         ",
     )
     .map_err(|e| DomainError::Storage(e.to_string()))?;
 
-    let user_count: i64 = conn
-        .query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))
-        .unwrap_or(0);
-    if user_count == 0 {
-        let now = current_ms();
+    let now = current_ms();
+    let default_users = [
+        ("u-001", "admin@dashboard.vn", hash_password("123456"), "Võ Tiến Đạt", "admin"),
+        ("u-002", "user@dashboard.vn", hash_password("123456"), "Thư ký HĐQT", "editor"),
+        ("u-003", "user1@dashboard.vn", hash_password("123456"), "Nguyễn Văn An", "editor"),
+        ("u-004", "user2@dashboard.vn", hash_password("123456"), "Trần Thị Bình", "editor"),
+        ("u-005", "viewer@dashboard.vn", hash_password("123456"), "Lê Minh Châu", "viewer"),
+    ];
+    for (id, email, pw_hash, name, role) in default_users {
         let _ = conn.execute(
             "INSERT INTO users (id, email, password_hash, name, role, avatar_url, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                "u-001",
-                "admin@dashboard.vn",
-                hash_password("admin123"),
-                "Võ Tiến Đạt",
-                "admin",
-                "",
-                now
-            ],
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)
+             ON CONFLICT(id) DO UPDATE SET password_hash = excluded.password_hash",
+            params![id, email, pw_hash, name, role, "", now],
+        );
+    }
+
+    let role_count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM roles", [], |r| r.get(0))
+        .unwrap_or(0);
+    if role_count == 0 {
+        let _ = conn.execute(
+            "INSERT INTO roles (id, name, description) VALUES (?1, ?2, ?3)",
+            params!["admin", "Administrator", "Toàn quyền quản trị hệ thống"],
         );
         let _ = conn.execute(
-            "INSERT INTO users (id, email, password_hash, name, role, avatar_url, created_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-            params![
-                "u-002",
-                "user@dashboard.vn",
-                hash_password("user123"),
-                "Thư ký HĐQT",
-                "editor",
-                "",
-                now
-            ],
+            "INSERT INTO roles (id, name, description) VALUES (?1, ?2, ?3)",
+            params!["editor", "Editor", "Người dùng chỉnh sửa và sử dụng artifact"],
+        );
+        let _ = conn.execute(
+            "INSERT INTO roles (id, name, description) VALUES (?1, ?2, ?3)",
+            params!["viewer", "Viewer", "Người xem chỉ đọc"],
+        );
+    }
+
+    let user_role_count: i64 = conn
+        .query_row("SELECT COUNT(*) FROM user_roles", [], |r| r.get(0))
+        .unwrap_or(0);
+    if user_role_count == 0 {
+        let _ = conn.execute(
+            "INSERT OR IGNORE INTO user_roles (user_id, role_id, access_type, artifact_ids)
+             VALUES (?1, ?2, ?3, ?4)",
+            params!["u-001", "admin", "BLOCK", "[]"],
+        );
+        let _ = conn.execute(
+            "INSERT OR IGNORE INTO user_roles (user_id, role_id, access_type, artifact_ids)
+             VALUES (?1, ?2, ?3, ?4)",
+            params!["u-002", "editor", "BLOCK", "[]"],
         );
     }
 

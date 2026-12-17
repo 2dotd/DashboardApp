@@ -85,4 +85,27 @@ impl AuthRepository for SqliteAuthRepository {
             .map_err(|e| DomainError::Storage(e.to_string()))?;
         Ok(())
     }
+
+    fn list_users(&self) -> Result<Vec<AuthUserRecord>, DomainError> {
+        let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
+        let mut stmt = conn
+            .prepare("SELECT id, email, name, role, avatar_url FROM users ORDER BY created_at ASC, id ASC")
+            .map_err(|e| DomainError::Storage(e.to_string()))?;
+        let rows = stmt
+            .query_map([], |r| {
+                Ok(AuthUserRecord {
+                    id: r.get(0)?,
+                    email: r.get(1)?,
+                    name: r.get(2)?,
+                    role: r.get(3)?,
+                    avatar_url: r.get(4)?,
+                })
+            })
+            .map_err(|e| DomainError::Storage(e.to_string()))?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r.map_err(|e| DomainError::Storage(e.to_string()))?);
+        }
+        Ok(out)
+    }
 }

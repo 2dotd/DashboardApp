@@ -43,6 +43,14 @@ async fn list_remotes(State(state): State<AppState>, headers: HeaderMap) -> Resp
     let origin = origin_of(&headers, &state.fallback_origin);
     let now = now_ms();
 
+    let authed_user_id: Option<String> = headers
+        .get(header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|raw| raw.strip_prefix("Bearer "))
+        .map(|s| s.trim().to_string())
+        .and_then(|token| state.auth_repo.get_session_user(&token).ok().flatten())
+        .map(|u| u.id);
+
     let published = match state.service.list_apps_with_versions(&origin) {
         Ok(list) => list,
         Err(err) => return err.into_response(),
@@ -93,6 +101,18 @@ async fn list_remotes(State(state): State<AppState>, headers: HeaderMap) -> Resp
             }
             items.push(val);
         }
+    }
+
+    if let Some(ref uid) = authed_user_id {
+        items.retain(|item| {
+            let Some(name) = item.get("name").and_then(|v| v.as_str()) else {
+                return false;
+            };
+            state
+                .access_service
+                .can_access(uid, None, name)
+                .unwrap_or(false)
+        });
     }
 
     (
@@ -208,21 +228,38 @@ async fn delete_artifact(
     }
 }
 
-/// GET /api/admin/overview — dữ liệu cho trang /admin (danh sách artifact & tất cả version)
+/// GET /api/admin/overview — dữ liệu cho trang /admin (artifacts, users, roles, policies)
 async fn admin_overview(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let origin = origin_of(&headers, &state.fallback_origin);
-    match state.service.list_apps_with_versions(&origin) {
-        Ok(artifacts) => (
-            StatusCode::OK,
-            [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
-            Json(serde_json::json!({
-                "ok": true,
-                "artifacts": artifacts,
-            })),
-        )
-            .into_response(),
-        Err(err) => err.into_response(),
-    }
+    let artifacts = match state.service.list_apps_with_versions(&origin) {
+        Ok(list) => list,
+        Err(err) => return err.into_response(),
+    };
+    let users = match state.auth_repo.list_users() {
+        Ok(list) => list,
+        Err(err) => return err.into_response(),
+    };
+    let roles = match state.access_service.list_roles() {
+        Ok(list) => list,
+        Err(err) => return err.into_response(),
+    };
+    let policies = match state.access_service.list_policies(None) {
+        Ok(list) => list,
+        Err(err) => return err.into_response(),
+    };
+
+    (
+        StatusCode::OK,
+        [(header::CACHE_CONTROL, HeaderValue::from_static("no-store"))],
+        Json(serde_json::json!({
+            "ok": true,
+            "artifacts": artifacts,
+            "users": users,
+            "roles": roles,
+            "policies": policies,
+        })),
+    )
+        .into_response()
 }
 
 /// GET /api/artifacts/:name/versions

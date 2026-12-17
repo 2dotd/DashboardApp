@@ -10,15 +10,17 @@ use serde::{Deserialize, Serialize};
 use tower_http::cors::CorsLayer;
 use tower_http::services::{ServeDir, ServeFile};
 
-use crate::api::{artifact_routes, auth_routes};
+use crate::api::{access_policy_routes, artifact_routes, auth_routes};
 use crate::domain::repository::AuthRepository;
 use crate::domain::version::DomainError;
+use crate::service::access_control_service::AccessControlService;
 use crate::service::commands::VersionService;
 
 #[derive(Clone)]
 pub struct AppState {
     pub service: Arc<VersionService>,
     pub auth_repo: Arc<dyn AuthRepository>,
+    pub access_service: Arc<AccessControlService>,
     pub runtime_remotes: Arc<Mutex<HashMap<String, RuntimeRemote>>>,
     pub ttl_ms: i64,
     pub fallback_origin: String,
@@ -68,6 +70,7 @@ pub fn build_router(state: AppState, dist_dir: PathBuf) -> Router {
     Router::new()
         .merge(auth_routes::router())
         .merge(artifact_routes::router())
+        .merge(access_policy_routes::router())
         .nest_service("/artifacts", artifacts_service)
         .fallback_service(spa_service)
         .layer(DefaultBodyLimit::max(40 * 1024 * 1024))
