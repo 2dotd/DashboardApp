@@ -98,6 +98,8 @@ export const App: React.FC = () => {
   const knownStatus = useRef<Map<string, string>>(new Map());
   const initialized = useRef(false);
 
+  const isAdmin = user?.role === 'admin';
+
   const openRemote = useCallback((name: string | null) => {
     setView(name ? 'app' : 'home');
     setActiveName(name);
@@ -109,6 +111,10 @@ export const App: React.FC = () => {
   }, []);
 
   const openAdmin = useCallback((appName: string | null = null) => {
+    if (!isAdmin) {
+      openRemote(null);
+      return;
+    }
     setView('admin');
     setActiveName(appName);
     setPreviewArtifact(null);
@@ -116,7 +122,13 @@ export const App: React.FC = () => {
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath);
     }
-  }, []);
+  }, [isAdmin, openRemote]);
+
+  useEffect(() => {
+    if (user && !isAdmin && (view === 'admin' || view === 'preview')) {
+      openRemote(null);
+    }
+  }, [user, isAdmin, view, openRemote]);
 
   useEffect(() => {
     const onPopState = () => {
@@ -268,7 +280,7 @@ export const App: React.FC = () => {
     return <LoginPage onLogin={handleLogin} />;
   }
 
-  if (view === 'admin') {
+  if (view === 'admin' && isAdmin) {
     return (
       <ArtifactAdminPage
         selectedAppName={activeName}
@@ -347,11 +359,15 @@ export const App: React.FC = () => {
                 </button>
               )}
               items={[
-                {
-                  label: 'Chuyển sang Admin',
-                  onClick: () => openAdmin(null),
-                },
-                { type: 'divider' },
+                ...(isAdmin
+                  ? [
+                      {
+                        label: 'Chuyển sang Admin',
+                        onClick: () => openAdmin(null),
+                      },
+                      { type: 'divider' as const },
+                    ]
+                  : []),
                 {
                   label: 'Đăng xuất',
                   variant: 'destructive',

@@ -1,11 +1,11 @@
 use axum::extract::{Path as AxumPath, Query, State};
-use axum::http::StatusCode;
+use axum::http::{HeaderMap, StatusCode};
 use axum::response::{IntoResponse, Response};
 use axum::routing::{delete, get};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use crate::api::routes::AppState;
+use crate::api::routes::{require_admin, AppState};
 use crate::service::access_control_service::UpsertAccessPolicyInput;
 
 #[derive(Debug, Deserialize)]
@@ -23,8 +23,12 @@ pub struct CheckAccessQuery {
 /// GET /api/access-policies?user_id=...
 async fn list_access_policies(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Query(query): Query<ListPolicyQuery>,
 ) -> Response {
+    if let Err(resp) = require_admin(&state, &headers) {
+        return resp;
+    }
     match state
         .access_service
         .list_policies(query.user_id.as_deref())
@@ -37,8 +41,12 @@ async fn list_access_policies(
 /// PUT /api/access-policies (và POST /api/access-policies)
 async fn upsert_access_policy(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(input): Json<UpsertAccessPolicyInput>,
 ) -> Response {
+    if let Err(resp) = require_admin(&state, &headers) {
+        return resp;
+    }
     match state.access_service.upsert_policy(input) {
         Ok(policy) => Json(serde_json::json!({ "ok": true, "policy": policy })).into_response(),
         Err(err) => err.into_response(),
@@ -70,8 +78,12 @@ async fn check_access_policy(
 /// DELETE /api/access-policies/{user_id}/{role_id}
 async fn delete_access_policy(
     State(state): State<AppState>,
+    headers: HeaderMap,
     AxumPath((user_id, role_id)): AxumPath<(String, String)>,
 ) -> Response {
+    if let Err(resp) = require_admin(&state, &headers) {
+        return resp;
+    }
     match state.access_service.delete_policy(&user_id, &role_id) {
         Ok(deleted) => {
             let status = if deleted {

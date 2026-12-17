@@ -5,7 +5,7 @@ use axum::routing::{delete, get, post};
 use axum::{Json, Router};
 use serde::Deserialize;
 
-use crate::api::routes::{AppState, RuntimeRemote};
+use crate::api::routes::{require_admin, AppState, RuntimeRemote};
 use crate::domain::version::{is_valid_app_name, DomainError};
 use crate::service::commands::{now_ms, PublishBuildInput, VersionService};
 
@@ -230,6 +230,9 @@ async fn delete_artifact(
 
 /// GET /api/admin/overview — dữ liệu cho trang /admin (artifacts, users, roles, policies)
 async fn admin_overview(State(state): State<AppState>, headers: HeaderMap) -> Response {
+    if let Err(resp) = require_admin(&state, &headers) {
+        return resp;
+    }
     let origin = origin_of(&headers, &state.fallback_origin);
     let artifacts = match state.service.list_apps_with_versions(&origin) {
         Ok(list) => list,
