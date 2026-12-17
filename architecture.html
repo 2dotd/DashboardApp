@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>DashboardApp — Kiến trúc &amp; Luồng Build Artifact</title>
+  <title>DashboardApp — Kiến trúc Tương tác &amp; Luồng Build Artifact</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -14,13 +14,15 @@
       --sub: #475569;
       --blue: #2563eb;
       --blue-bg: #eff6ff;
-      --teal: #0d9488;
-      --teal-bg: #f0fdfa;
       --indigo: #4f46e5;
       --indigo-bg: #eef2ff;
+      --teal: #0d9488;
+      --teal-bg: #f0fdfa;
       --amber: #d97706;
       --amber-bg: #fffbeb;
-      --radius: 12px;
+      --emerald: #059669;
+      --emerald-bg: #ecfdf5;
+      --radius: 14px;
     }
     * { box-sizing: border-box; }
     body {
@@ -29,250 +31,554 @@
       background: var(--bg);
       color: var(--text);
       line-height: 1.55;
-      padding: 32px 20px 64px;
+      padding: 28px 20px 64px;
     }
-    .container { max-width: 1160px; margin: 0 auto; }
-    header {
-      background: var(--surface);
-      border: 1px solid var(--border);
+    .container { max-width: 1220px; margin: 0 auto; }
+
+    /* Hero */
+    .hero {
+      background: linear-gradient(135deg, #0f172a 0%, #1e293b 55%, #1e3a8a 100%);
+      color: #f8fafc;
       border-radius: var(--radius);
       padding: 28px 32px;
-      margin-bottom: 24px;
+      margin-bottom: 22px;
+      box-shadow: 0 10px 30px rgba(15, 23, 42, 0.12);
     }
-    h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
-    h2 { margin: 0 0 14px; font-size: 18px; }
-    h3 { margin: 0 0 8px; font-size: 15px; }
-    p { margin: 0; color: var(--sub); font-size: 14px; }
-    .badges { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
-    .badge {
+    .hero-top {
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      flex-wrap: wrap;
+      gap: 16px;
+    }
+    .hero h1 { margin: 0 0 8px; font-size: 26px; letter-spacing: -0.02em; }
+    .hero p { margin: 0; color: #cbd5e1; font-size: 14px; max-width: 720px; }
+    .hero-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+    .btn {
+      border: 1px solid rgba(255,255,255,0.2);
+      background: rgba(255,255,255,0.1);
+      color: #fff;
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: transform 0.12s ease, background 0.15s ease;
+    }
+    .btn:hover { background: rgba(255,255,255,0.18); transform: translateY(-1px); }
+    .btn-primary { background: #2563eb; border-color: #3b82f6; }
+    .btn-primary:hover { background: #1d4ed8; }
+    .pills { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+    .pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
       font-size: 12px;
       font-weight: 600;
-      padding: 4px 10px;
+      padding: 4px 11px;
       border-radius: 999px;
-      background: var(--muted);
-      color: var(--text);
-      border: 1px solid var(--border);
+      background: rgba(255,255,255,0.1);
+      border: 1px solid rgba(255,255,255,0.16);
+      color: #e2e8f0;
     }
+    .dot { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; display: inline-block; }
+    .dot.pulse { animation: pulse 1.8s infinite; }
+    @keyframes pulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(1.25); }
+    }
+
+    /* Section */
     .section {
       background: var(--surface);
       border: 1px solid var(--border);
       border-radius: var(--radius);
-      padding: 24px 28px;
+      padding: 22px 26px;
       margin-bottom: 20px;
     }
-    .flow {
-      display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-      gap: 14px;
-      margin-top: 14px;
+    .section-header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 14px;
     }
-    .step {
-      border: 1px solid var(--border);
-      border-radius: 10px;
-      padding: 16px;
-      background: var(--bg);
+    h2 { margin: 0; font-size: 18px; }
+    h3 { margin: 0 0 8px; font-size: 15px; }
+    .sub { color: var(--sub); font-size: 13.5px; }
+
+    /* Interactive Pipeline Nodes */
+    .pipeline {
+      display: grid;
+      grid-template-columns: repeat(4, minmax(210px, 1fr));
+      gap: 14px;
       position: relative;
     }
-    .step-num {
+    @media (max-width: 920px) {
+      .pipeline { grid-template-columns: repeat(2, 1fr); }
+    }
+    @media (max-width: 560px) {
+      .pipeline { grid-template-columns: 1fr; }
+    }
+    .node {
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 16px;
+      background: var(--bg);
+      cursor: pointer;
+      transition: all 0.2s ease;
+      position: relative;
+    }
+    .node:hover { transform: translateY(-2px); box-shadow: 0 6px 16px rgba(15,23,42,0.06); }
+    .node.active {
+      border-color: var(--blue);
+      background: var(--blue-bg);
+      box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.12);
+    }
+    .node.sim-running {
+      border-color: var(--emerald);
+      background: var(--emerald-bg);
+      box-shadow: 0 0 0 4px rgba(5, 150, 105, 0.18);
+    }
+    .tag {
       display: inline-block;
       font-size: 11px;
       font-weight: 700;
-      text-transform: uppercase;
-      letter-spacing: 0.04em;
       padding: 2px 8px;
       border-radius: 6px;
       margin-bottom: 8px;
     }
-    .blue .step-num { background: var(--blue-bg); color: var(--blue); }
-    .indigo .step-num { background: var(--indigo-bg); color: var(--indigo); }
-    .teal .step-num { background: var(--teal-bg); color: var(--teal); }
-    .amber .step-num { background: var(--amber-bg); color: var(--amber); }
+    .tag-blue { background: var(--blue-bg); color: var(--blue); }
+    .tag-indigo { background: var(--indigo-bg); color: var(--indigo); }
+    .tag-teal { background: var(--teal-bg); color: var(--teal); }
+    .tag-amber { background: var(--amber-bg); color: var(--amber); }
+
+    /* Inspector + Live Log */
+    .split {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 16px;
+      margin-top: 16px;
+    }
+    @media (max-width: 860px) {
+      .split { grid-template-columns: 1fr; }
+    }
+    .inspector {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+      background: var(--bg);
+    }
+    .console {
+      background: #0f172a;
+      color: #e2e8f0;
+      border-radius: 12px;
+      padding: 14px 16px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12.5px;
+      min-height: 170px;
+      max-height: 240px;
+      overflow-y: auto;
+    }
+    .log-line { margin-bottom: 4px; }
+    .log-ok { color: #4ade80; }
+    .log-info { color: #60a5fa; }
+    .log-dim { color: #94a3b8; }
+
+    /* Tabs */
+    .tabs { display: flex; gap: 8px; flex-wrap: wrap; }
+    .tab {
+      border: 1px solid var(--border);
+      background: var(--bg);
+      color: var(--sub);
+      padding: 7px 14px;
+      border-radius: 9px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+    .tab-panel { display: none; margin-top: 14px; }
+    .tab-panel.active { display: block; }
+
+    /* Schema & Tables */
     .grid-2 {
       display: grid;
-      grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
-      gap: 16px;
-      margin-top: 12px;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
     }
     .card {
       border: 1px solid var(--border);
       border-radius: 10px;
-      padding: 16px 18px;
+      padding: 15px 16px;
       background: var(--bg);
     }
-    ul { margin: 8px 0 0; padding-left: 18px; color: var(--sub); font-size: 13.5px; }
+    ul { margin: 8px 0 0; padding-left: 18px; color: var(--sub); font-size: 13px; }
     li { margin-bottom: 5px; }
     code {
       font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12.5px;
-      background: #e2e8f066;
+      font-size: 12px;
+      background: #e2e8f080;
       padding: 1px 5px;
       border-radius: 4px;
       color: #0f172a;
     }
-    table {
-      width: 100%;
-      border-collapse: collapse;
-      margin-top: 10px;
-      font-size: 13.5px;
+    table { width: 100%; border-collapse: collapse; font-size: 13px; }
+    th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--border); }
+    th { background: var(--muted); color: var(--sub); font-size: 12px; font-weight: 600; }
+    .method {
+      display: inline-block;
+      font-size: 11px;
+      font-weight: 700;
+      padding: 2px 7px;
+      border-radius: 5px;
+      min-width: 54px;
+      text-align: center;
     }
-    th, td {
-      text-align: left;
-      padding: 9px 12px;
-      border-bottom: 1px solid var(--border);
-    }
-    th { background: var(--muted); font-weight: 600; font-size: 12.5px; color: var(--sub); }
-    .diagram {
+    .m-get { background: #dbeafe; color: #1d4ed8; }
+    .m-post { background: #dcfce7; color: #15803d; }
+    .m-del { background: #fee2e2; color: #b91c1c; }
+
+    /* SVG Flow */
+    .svg-wrap {
       overflow-x: auto;
-      background: #0f172a;
-      color: #e2e8f0;
-      padding: 18px 20px;
-      border-radius: 10px;
-      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-      font-size: 12.5px;
-      line-height: 1.5;
-      margin-top: 12px;
-      white-space: pre;
+      background: #ffffff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 12px;
+      margin-bottom: 16px;
+    }
+    .flow-dash {
+      stroke-dasharray: 8 6;
+      animation: dash 1.2s linear infinite;
+    }
+    @keyframes dash {
+      to { stroke-dashoffset: -28; }
     }
   </style>
 </head>
 <body>
   <div class="container">
-    <header>
-      <h1>DashboardApp — Kiến trúc Hệ thống &amp; Luồng Build Artifact</h1>
-      <p>Module Federation Host (React 19 + Astryx + TanStack Query) · Core Registry (Rust + Axum + SQLite3) · Dagger CI Shared Cache · MCP Tools</p>
-      <div class="badges">
-        <span class="badge">Dashboard: http://localhost:3001</span>
-        <span class="badge">Dagger Engine: tcp://localhost:1234 (v0.18.19)</span>
-        <span class="badge">CI HTTP Trigger: http://localhost:3099</span>
-        <span class="badge">SQLite3: artifacts &amp; artifact_versions</span>
+    <header class="hero">
+      <div class="hero-top">
+        <div>
+          <h1>DashboardApp — Kiến trúc Tương tác &amp; Dagger Artifact Flow</h1>
+          <p>
+            Module Federation Host (React 19 + Astryx + TanStack Query) · Rust Axum Core (SQLite3) ·
+            Dagger Engine Shared Cache · Superpowers + MCP <code>dashboard-app</code>
+          </p>
+        </div>
+        <div class="hero-actions">
+          <button class="btn btn-primary" id="runSimBtn">▶ Chạy mô phỏng Build Artifact</button>
+          <button class="btn" id="resetSimBtn">↺ Đặt lại</button>
+        </div>
+      </div>
+      <div class="pills">
+        <span class="pill"><span class="dot pulse"></span> Dashboard :3001</span>
+        <span class="pill"><span class="dot pulse"></span> Dagger Engine :1234 (v0.18.19)</span>
+        <span class="pill"><span class="dot"></span> Superpowers: 15 Skills</span>
+        <span class="pill"><span class="dot"></span> MCP: 8 Tools</span>
+        <span class="pill"><span class="dot"></span> SQLite3: artifacts &amp; artifact_versions</span>
       </div>
     </header>
 
+    <!-- Interactive Architecture Flow -->
     <section class="section">
-      <h2>1. Luồng End-to-End (Từ yêu cầu tới Artifact chạy trên Dashboard)</h2>
-      <div class="flow">
-        <div class="step blue">
-          <span class="step-num">Bước 1 · AI Agent + Skill</span>
-          <h3>Sinh code từ <code>artifact-example/</code></h3>
-          <p>Agent (Antigravity / OpenCode / Claude) đọc <code>.agents/skills/remote-app-builder/SKILL.md</code>, clone khung <code>artifact-example/</code>, viết UI bằng <code>@astryxdesign/core</code> và dữ liệu 100% SQLite3 (<code>sql.js</code>). Không tạo <code>scripts/</code>, không cài <code>node_modules/</code> local.</p>
-        </div>
-        <div class="step indigo">
-          <span class="step-num">Bước 2 · MCP → Dagger CI</span>
-          <h3>Gọi <code>dagger_build</code></h3>
-          <p>MCP tool <code>dagger_build</code> gọi <code>buildAndPublishWithDagger</code> trong <code>ci/src/build-artifact.mjs</code>, đẩy thư mục source lên <code>dagger-engine</code> qua <code>tcp://localhost:1234</code>.</p>
-        </div>
-        <div class="step teal">
-          <span class="step-num">Bước 3 · Dagger Engine</span>
-          <h3>Build với Shared Cache</h3>
-          <p>Container <code>node:22-alpine</code> gắn <code>cacheVolume("dashboard-npm-cache")</code> vào <code>/root/.npm</code>, chạy <code>npm ci / npm install --prefer-offline</code> và <code>npm run build</code> (Rsbuild + Module Federation) tạo ra <code>dist/</code>.</p>
-        </div>
-        <div class="step amber">
-          <span class="step-num">Bước 4 · Publish &amp; Runtime</span>
-          <h3>Lưu SQLite3 &amp; Load lên UI</h3>
-          <p><code>publishArtifact</code> gửi <code>POST /api/artifacts/publish</code>. Rust Core lưu version mới (<code>v1, v2...</code>) vào SQLite3 + <code>/srv/remotes</code>. Host nạp động qua <code>loadRemote</code> và render trong <code>ArtifactDetail</code>.</p>
+      <div class="section-header">
+        <div>
+          <h2>1. Sơ đồ luồng tương tác (Bấm từng khối để xem chi tiết)</h2>
+          <div class="sub">Luồng từ lúc bạn nhắn Agent → Superpowers + Skill → Dagger Engine → Rust Core → Browser</div>
         </div>
       </div>
 
-      <div class="diagram">[User Prompt] ──► [Agent + SKILL.md] ──► [App Source (src/ + sql.js, no node_modules)]
-                                                 │
-                                    MCP: dagger_build / ci/src/cli.mjs
-                                                 ▼
-[dagger-engine :1234] ◄── mount cacheVolume("dashboard-npm-cache") -> /root/.npm
-   ├─ npm ci / npm install --prefer-offline
-   ├─ npm run build (Rsbuild + Module Federation -> dist/mf-manifest.json + *.wasm)
-   └─ export dist/ ──► publishArtifact() ──► POST http://localhost:3001/api/artifacts/publish
-                                                 │
-                                                 ▼
-[dashboard-host-app :3001 (Rust Axum + SQLite3)]
-   ├─ SQLite3 tables: artifacts, artifact_versions, users, sessions
-   ├─ Static files:   /artifacts/&lt;name&gt;/versions/&lt;vN&gt;/mf-manifest.json
-   └─ React Host UI:  ArtifactList (/) · ArtifactDetail (/app/:name) · ArtifactAdminPage (/admin)</div>
-    </section>
+      <div class="svg-wrap">
+        <svg viewBox="0 0 1120 130" width="100%" height="130" role="img" aria-label="Sơ đồ luồng DashboardApp">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M 0 1 L 10 5 L 0 9 z" fill="#2563eb" />
+            </marker>
+          </defs>
+          <!-- Boxes -->
+          <rect x="10" y="20" width="230" height="90" rx="12" fill="#eff6ff" stroke="#93c5fd" stroke-width="1.5" />
+          <text x="125" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#1e3a8a">Agent + Superpowers</text>
+          <text x="125" y="73" text-anchor="middle" font-size="11.5" fill="#475569">Clone artifact-example/</text>
+          <text x="125" y="91" text-anchor="middle" font-size="11.5" fill="#475569">Astryx + SQLite3 (sql.js)</text>
 
-    <section class="section">
-      <h2>2. Chi tiết các thành phần</h2>
-      <div class="grid-2">
-        <div class="card">
-          <h3>Dashboard Frontend (<code>dashboard/src/</code>)</h3>
-          <ul>
-            <li><strong>State &amp; Fetch</strong>: <code>@tanstack/react-query</code> (<code>QueryClientProvider</code> ở <code>bootstrap.tsx</code>) + tầng <code>@/services/api.ts</code> kiểu Axios.</li>
-            <li><strong>Services</strong>: <code>authService.ts</code>, <code>artifactService.ts</code>, <code>remoteRegistry.ts</code>.</li>
-            <li><strong>Types &amp; Alias</strong>: <code>@/types/artifact.ts</code>, <code>@/types/auth.ts</code>, <code>@/types/remote.ts</code> (alias <code>@/* → src/*</code>).</li>
-            <li><strong>Pages</strong>: <code>ArtifactList.tsx</code> (route <code>/</code>), <code>ArtifactDetail.tsx</code> (<code>/app/:name</code>), <code>ArtifactAdminPage.tsx</code> (<code>/admin</code>, chọn/preview/xoá version), <code>LoginPage.tsx</code>.</li>
-          </ul>
+          <line x1="242" y1="65" x2="296" y2="65" stroke="#2563eb" stroke-width="2" class="flow-dash" marker-end="url(#arrow)" />
+
+          <rect x="300" y="20" width="230" height="90" rx="12" fill="#eef2ff" stroke="#a5b4fc" stroke-width="1.5" />
+          <text x="415" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#312e81">MCP &amp; CI Runner</text>
+          <text x="415" y="73" text-anchor="middle" font-size="11.5" fill="#475569">dagger_build (MCP / CLI / :3099)</text>
+          <text x="415" y="91" text-anchor="middle" font-size="11.5" fill="#475569">buildAndPublishWithDagger()</text>
+
+          <line x1="532" y1="65" x2="586" y2="65" stroke="#2563eb" stroke-width="2" class="flow-dash" marker-end="url(#arrow)" />
+
+          <rect x="590" y="20" width="230" height="90" rx="12" fill="#f0fdfa" stroke="#5eead4" stroke-width="1.5" />
+          <text x="705" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#134e4a">Dagger Engine :1234</text>
+          <text x="705" y="73" text-anchor="middle" font-size="11.5" fill="#475569">Mount dashboard-npm-cache</text>
+          <text x="705" y="91" text-anchor="middle" font-size="11.5" fill="#475569">npm install + rsbuild build</text>
+
+          <line x1="822" y1="65" x2="876" y2="65" stroke="#2563eb" stroke-width="2" class="flow-dash" marker-end="url(#arrow)" />
+
+          <rect x="880" y="20" width="230" height="90" rx="12" fill="#fffbeb" stroke="#fcd34d" stroke-width="1.5" />
+          <text x="995" y="52" text-anchor="middle" font-size="13" font-weight="700" fill="#78350f">Dashboard Host :3001</text>
+          <text x="995" y="73" text-anchor="middle" font-size="11.5" fill="#475569">Rust Core + SQLite3 + /artifacts</text>
+          <text x="995" y="91" text-anchor="middle" font-size="11.5" fill="#475569">TanStack Query + loadRemote</text>
+        </svg>
+      </div>
+
+      <div class="pipeline" id="pipelineNodes">
+        <div class="node active" data-node="agent">
+          <span class="tag tag-blue">Lớp 1 · Agent &amp; Skill</span>
+          <h3>Superpowers + <code>artifact-example</code></h3>
+          <p class="sub">Tạo app mới không <code>node_modules/</code>, không <code>scripts/</code>, dùng 100% SQLite3.</p>
         </div>
-        <div class="card">
-          <h3>Dashboard Core (<code>dashboard/core/src/</code>)</h3>
-          <ul>
-            <li><strong>Database (<code>sqlite_repo.rs</code>)</strong>: Bảng <code>artifacts</code> (1-n) <code>artifact_versions</code>, cùng <code>users</code> và <code>sessions</code>.</li>
-            <li><strong>API Artifacts</strong>: <code>GET /api/artifacts</code>, <code>POST /api/artifacts/publish</code>, <code>POST /api/artifacts/register</code>, <code>DELETE /api/artifacts/{name}</code>.</li>
-            <li><strong>API Versions &amp; Admin</strong>: <code>GET /api/admin/overview</code>, <code>GET /api/artifacts/{name}/versions</code>, <code>POST .../activate</code>, <code>DELETE .../versions/{version}</code>.</li>
-            <li><strong>API Auth</strong>: <code>POST /api/auth/login</code>, <code>GET /api/auth/me</code>, <code>POST /api/auth/logout</code>.</li>
-          </ul>
+        <div class="node" data-node="ci">
+          <span class="tag tag-indigo">Lớp 2 · MCP &amp; CI</span>
+          <h3><code>dagger_build</code> + <code>ci/</code></h3>
+          <p class="sub">Đóng gói source gửi tới <code>tcp://localhost:1234</code> qua <code>@dagger.io/dagger</code>.</p>
         </div>
-        <div class="card">
-          <h3>Dagger CI (<code>ci/</code> &amp; <code>docker-compose.yml</code>)</h3>
-          <ul>
-            <li><strong>Engine</strong>: <code>registry.dagger.io/engine:v0.18.19</code> giữ cache tại volume <code>dagger_cache:/var/lib/dagger</code>.</li>
-            <li><strong>Runner</strong>: <code>ci/src/build-artifact.mjs</code> (<code>buildAndPublishWithDagger</code>).</li>
-            <li><strong>Entrypoints</strong>: CLI <code>npm run build:app -- &lt;app&gt;</code>, HTTP <code>POST http://localhost:3099/build/&lt;app&gt;</code>, hoặc MCP <code>dagger_build</code>.</li>
-          </ul>
+        <div class="node" data-node="dagger">
+          <span class="tag tag-teal">Lớp 3 · Dagger Engine</span>
+          <h3>Shared Cache Build</h3>
+          <p class="sub">Dùng chung <code>dashboard-npm-cache</code>, build <code>dist/mf-manifest.json</code>.</p>
         </div>
-        <div class="card">
-          <h3>Template Artifact (<code>artifact-example/</code>)</h3>
-          <ul>
-            <li><strong>Async Boundary</strong>: <code>src/index.tsx</code> chỉ chứa <code>import('./bootstrap')</code> tránh lỗi <code>#RUNTIME-006</code>.</li>
-            <li><strong>Client DB</strong>: <code>src/db/sqliteClient.ts</code> dùng <code>sql.js</code> WASM (đóng gói <code>.wasm</code> qua Rspack asset rule).</li>
-            <li><strong>UI System</strong>: <code>@astryxdesign/core</code> + <code>@astryxdesign/theme-neutral</code>.</li>
-          </ul>
+        <div class="node" data-node="dashboard">
+          <span class="tag tag-amber">Lớp 4 · Dashboard Core</span>
+          <h3>Rust Axum + Host UI</h3>
+          <p class="sub">Lưu <code>artifacts</code> &amp; <code>artifact_versions</code>, nạp động bằng Module Federation.</p>
+        </div>
+      </div>
+
+      <div class="split">
+        <div class="inspector" id="inspectorBox"></div>
+        <div class="console" id="simConsole">
+          <div class="log-line log-dim">[ready] Nhấn "▶ Chạy mô phỏng Build Artifact" để xem từng bước thực thi...</div>
         </div>
       </div>
     </section>
 
+    <!-- Tabs: API / SQLite / MCP / Superpowers -->
     <section class="section">
-      <h2>3. Danh sách MCP Tools (<code>mcp/src/tools/</code>)</h2>
-      <table>
-        <thead>
-          <tr>
-            <th>Tool</th>
-            <th>File</th>
-            <th>Chức năng</th>
-          </tr>
-        </thead>
-        <tbody>
-          <tr>
-            <td><code>dagger_build</code></td>
-            <td><code>dagger-build.mjs</code></td>
-            <td>Đẩy source sang Dagger Engine build với shared npm cache rồi tự publish lên Dashboard.</td>
-          </tr>
-          <tr>
-            <td><code>publish_remote</code></td>
-            <td><code>publish-remote.mjs</code></td>
-            <td>Đọc <code>dist/</code> + <code>remote.meta.json</code> và gọi <code>POST /api/artifacts/publish</code>.</td>
-          </tr>
-          <tr>
-            <td><code>clean_artifacts</code></td>
-            <td><code>clean-artifacts.mjs</code></td>
-            <td>Xoá hàng loạt artifact trên Dashboard theo <code>names</code> hoặc xoá toàn bộ trừ <code>keep</code>.</td>
-          </tr>
-          <tr>
-            <td><code>dashboard_status</code> / <code>list_remotes</code></td>
-            <td><code>dashboard-status.mjs</code>, <code>list-remotes.mjs</code></td>
-            <td>Kiểm tra kết nối Dashboard và liệt kê danh sách artifact hiện có.</td>
-          </tr>
-          <tr>
-            <td><code>register_remote</code> / <code>unregister_remote</code></td>
-            <td><code>register-remote.mjs</code>, <code>unregister-remote.mjs</code></td>
-            <td>Đăng ký runtime entry URL hoặc xoá 1 artifact khỏi Dashboard.</td>
-          </tr>
-          <tr>
-            <td><code>scaffold_remote_config</code></td>
-            <td><code>scaffold-remote-config.mjs</code></td>
-            <td>Tạo nhanh <code>remote.meta.json</code> và <code>module-federation.config.ts</code>.</td>
-          </tr>
-        </tbody>
-      </table>
+      <div class="section-header">
+        <h2>2. Chi tiết kỹ thuật hệ thống</h2>
+        <div class="tabs">
+          <button class="tab active" data-tab="apis">REST APIs (Rust Core)</button>
+          <button class="tab" data-tab="schema">SQLite3 Schema</button>
+          <button class="tab" data-tab="mcp">MCP Tools (8)</button>
+          <button class="tab" data-tab="frontend">Frontend &amp; Superpowers</button>
+        </div>
+      </div>
+
+      <div class="tab-panel active" id="tab-apis">
+        <table>
+          <thead>
+            <tr><th>Method</th><th>Endpoint</th><th>Mô tả</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/artifacts</code></td><td>Danh sách artifact đang active trên Dashboard</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/artifacts/publish</code></td><td>Nhận bundle <code>dist/</code>, sinh version mới (<code>v1, v2...</code>) và kích hoạt</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/artifacts/register</code></td><td>Đăng ký runtime entry URL (<code>mf-manifest.json</code>)</td></tr>
+            <tr><td><span class="method m-del">DELETE</span></td><td><code>/api/artifacts/{name}</code></td><td>Xoá artifact và toàn bộ bundle liên quan</td></tr>
+            <tr><td><span class="method m-get">GET</span></td><td><code>/api/admin/overview</code></td><td>Dữ liệu quản trị toàn bộ artifact &amp; danh sách version</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/artifacts/{name}/versions/{v}/activate</code></td><td>Chuyển version đang chạy chính thức cho artifact</td></tr>
+            <tr><td><span class="method m-del">DELETE</span></td><td><code>/api/artifacts/{name}/versions/{v}</code></td><td>Xoá một version đã archived</td></tr>
+            <tr><td><span class="method m-post">POST</span></td><td><code>/api/auth/login</code> · <code>/me</code> · <code>/logout</code></td><td>Xác thực phiên đăng nhập qua bảng <code>users</code> &amp; <code>sessions</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tab-panel" id="tab-schema">
+        <div class="grid-2">
+          <div class="card">
+            <h3><code>artifacts</code></h3>
+            <ul>
+              <li><code>name</code> (PK), <code>label</code>, <code>exposed_module</code></li>
+              <li><code>description</code>, <code>icon</code>, <code>color</code>, <code>owner</code>, <code>tags_json</code></li>
+              <li><code>active_version</code>, <code>updated_at</code></li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3><code>artifact_versions</code></h3>
+            <ul>
+              <li><code>id</code> (PK), <code>artifact_name</code> (FK → <code>artifacts.name</code>)</li>
+              <li><code>version</code>, <code>state</code> (<code>active</code> | <code>archived</code>)</li>
+              <li><code>bundle_path</code>, <code>bundle_hash</code>, <code>file_count</code>, <code>created_at</code></li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3><code>users</code> &amp; <code>sessions</code></h3>
+            <ul>
+              <li><code>users</code>: <code>id</code>, <code>email</code>, <code>password_hash</code>, <code>name</code>, <code>role</code>, <code>avatar_url</code></li>
+              <li><code>sessions</code>: <code>token</code> (PK), <code>user_id</code> (FK), <code>expires_at</code></li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Client DB trong mỗi Artifact (<code>sql.js</code>)</h3>
+            <ul>
+              <li>Chạy SQLite3 WASM trực tiếp trên trình duyệt (<code>sql-wasm.wasm</code>)</li>
+              <li>Tất cả CRUD &amp; thống kê chạy bằng SQL chuẩn, lưu binary snapshot vào <code>localStorage</code></li>
+            </ul>
+          </div>
+        </div>
+      </div>
+
+      <div class="tab-panel" id="tab-mcp">
+        <table>
+          <thead>
+            <tr><th>Tool</th><th>File</th><th>Vai trò</th></tr>
+          </thead>
+          <tbody>
+            <tr><td><code>dagger_build</code></td><td><code>mcp/src/tools/dagger-build.mjs</code></td><td>Ra lệnh cho Dagger Engine build app với shared npm cache rồi publish</td></tr>
+            <tr><td><code>publish_remote</code></td><td><code>mcp/src/tools/publish-remote.mjs</code></td><td>Đọc <code>dist/</code> + <code>remote.meta.json</code> để publish lên Dashboard</td></tr>
+            <tr><td><code>clean_artifacts</code></td><td><code>mcp/src/tools/clean-artifacts.mjs</code></td><td>Xoá hàng loạt artifact trên Dashboard (hỗ trợ <code>names</code> / <code>keep</code>)</td></tr>
+            <tr><td><code>dashboard_status</code></td><td><code>mcp/src/tools/dashboard-status.mjs</code></td><td>Kiểm tra kết nối Dashboard và đếm số artifact</td></tr>
+            <tr><td><code>list_remotes</code></td><td><code>mcp/src/tools/list-remotes.mjs</code></td><td>Liệt kê toàn bộ artifact trên Dashboard</td></tr>
+            <tr><td><code>register_remote</code></td><td><code>mcp/src/tools/register-remote.mjs</code></td><td>Đăng ký runtime artifact qua entry URL</td></tr>
+            <tr><td><code>unregister_remote</code></td><td><code>mcp/src/tools/unregister-remote.mjs</code></td><td>Xoá 1 artifact khỏi Dashboard</td></tr>
+            <tr><td><code>scaffold_remote_config</code></td><td><code>mcp/src/tools/scaffold-remote-config.mjs</code></td><td>Sinh nhanh <code>remote.meta.json</code> &amp; <code>module-federation.config.ts</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="tab-panel" id="tab-frontend">
+        <div class="grid-2">
+          <div class="card">
+            <h3>Dashboard Frontend (<code>dashboard/src/</code>)</h3>
+            <ul>
+              <li><strong>TanStack Query</strong>: <code>QueryClientProvider</code> trong <code>bootstrap.tsx</code>, polling <code>['artifacts']</code> mỗi 5s, invalidate cache ngay khi activate/delete.</li>
+              <li><strong>Services kiểu Axios</strong>: <code>@/services/api.ts</code>, <code>authService.ts</code>, <code>artifactService.ts</code>, <code>remoteRegistry.ts</code>.</li>
+              <li><strong>Components</strong>: <code>ArtifactList.tsx</code>, <code>ArtifactDetail.tsx</code>, <code>ArtifactAdminPage.tsx</code>, <code>LoginPage.tsx</code>.</li>
+            </ul>
+          </div>
+          <div class="card">
+            <h3>Superpowers + Workspace Skills</h3>
+            <ul>
+              <li><strong><code>obra/superpowers</code></strong> (15 skills): <code>brainstorming</code>, <code>writing-plans</code>, <code>executing-plans</code>, <code>test-driven-development</code>, <code>systematic-debugging</code>, <code>verification-before-completion</code>...</li>
+              <li><strong><code>remote-app-builder</code></strong>: Clone <code>artifact-example/</code>, bắt buộc 100% SQLite3, không <code>scripts/</code>, sửa xong tự chạy <code>dagger_build</code>.</li>
+            </ul>
+          </div>
+        </div>
+      </div>
     </section>
   </div>
+
+  <script>
+    const NODE_DETAILS = {
+      agent: {
+        title: 'Lớp 1 · AI Agent + Superpowers + remote-app-builder',
+        points: [
+          'Đọc .agents/skills/remote-app-builder/SKILL.md và 15 skills của obra/superpowers.',
+          'Clone khung tối giản từ artifact-example/ (index.tsx async boundary, bootstrap.tsx, astryx-themes.ts).',
+          'Viết tầng dữ liệu bằng SQLite3 (sql.js) trong src/db/sqliteClient.ts và UI bằng @astryxdesign/core.',
+          'Không cần cài node_modules/ tại local và tuyệt đối không tạo thư mục scripts/.'
+        ]
+      },
+      ci: {
+        title: 'Lớp 2 · MCP dashboard-app & CI Runner (ci/)',
+        points: [
+          'MCP tool dagger_build (mcp/src/tools/dagger-build.mjs) gọi buildAndPublishWithDagger().',
+          'Hỗ trợ 3 cổng kích hoạt: MCP tool, CLI (cd ci && npm run build:app -- <app>), và HTTP (POST :3099/build/<app>).',
+          'Tự động kết nối tới Dagger Engine tại _EXPERIMENTAL_DAGGER_RUNNER_HOST=tcp://localhost:1234.'
+        ]
+      },
+      dagger: {
+        title: 'Lớp 3 · Dagger Engine (:1234) & Shared Cache',
+        points: [
+          'Chạy container node:22-alpine sạch trong Docker Compose (registry.dagger.io/engine:v0.18.19).',
+          'Gắn cacheVolume("dashboard-npm-cache") vào /root/.npm giúp mọi app không phải tải lại dependencies.',
+          'Chạy npm ci / npm install --prefer-offline && npm run build tạo dist/mf-manifest.json + *.wasm.',
+          'Export dist/ rồi gọi publishArtifact() đẩy lên Dashboard.'
+        ]
+      },
+      dashboard: {
+        title: 'Lớp 4 · Dashboard Core (Rust Axum) & Host UI',
+        points: [
+          'POST /api/artifacts/publish lưu bundle vào /srv/remotes và ghi bản ghi vào bảng artifacts + artifact_versions.',
+          'Frontend dùng TanStack Query + @/services/api.ts kiểu Axios tự động cập nhật danh sách.',
+          'ArtifactList (/) hiển thị card full width; ArtifactDetail (/app/:name) tải runtime qua loadRemote().',
+          'ArtifactAdminPage (/admin) cho phép chọn version preview, chuyển chạy chính thức hoặc xoá version.'
+        ]
+      }
+    };
+
+    const inspectorBox = document.getElementById('inspectorBox');
+    const nodes = Array.from(document.querySelectorAll('.node'));
+    const simConsole = document.getElementById('simConsole');
+
+    function renderInspector(key) {
+      const info = NODE_DETAILS[key];
+      if (!info) return;
+      nodes.forEach((n) => n.classList.toggle('active', n.dataset.node === key));
+      inspectorBox.innerHTML = `
+        <h3>${info.title}</h3>
+        <ul>${info.points.map((p) => `<li><code>${p.split(' ')[0]}</code> ${p.slice(p.indexOf(' ') + 1)}</li>`).join('')}</ul>
+      `;
+    }
+
+    nodes.forEach((n) => {
+      n.addEventListener('click', () => renderInspector(n.dataset.node));
+    });
+    renderInspector('agent');
+
+    // Tabs
+    const tabs = Array.from(document.querySelectorAll('.tab'));
+    const panels = Array.from(document.querySelectorAll('.tab-panel'));
+    tabs.forEach((t) => {
+      t.addEventListener('click', () => {
+        tabs.forEach((x) => x.classList.toggle('active', x === t));
+        panels.forEach((p) => p.classList.toggle('active', p.id === `tab-${t.dataset.tab}`));
+      });
+    });
+
+    // Live simulation
+    let simTimer = null;
+    function appendLog(text, cls = 'log-info') {
+      const div = document.createElement('div');
+      div.className = `log-line ${cls}`;
+      div.textContent = text;
+      simConsole.appendChild(div);
+      simConsole.scrollTop = simConsole.scrollHeight;
+    }
+
+    function clearSim() {
+      if (simTimer) clearTimeout(simTimer);
+      nodes.forEach((n) => n.classList.remove('sim-running'));
+    }
+
+    document.getElementById('resetSimBtn').addEventListener('click', () => {
+      clearSim();
+      simConsole.innerHTML = '<div class="log-line log-dim">[ready] Nhấn "▶ Chạy mô phỏng Build Artifact" để xem từng bước thực thi...</div>';
+      renderInspector('agent');
+    });
+
+    document.getElementById('runSimBtn').addEventListener('click', () => {
+      clearSim();
+      simConsole.innerHTML = '';
+      const steps = [
+        { node: 'agent', delay: 0, msg: '[1/4] Agent clone artifact-example/ → sinh SQLite3 + Astryx UI...', cls: 'log-info' },
+        { node: 'ci', delay: 750, msg: '[2/4] MCP dagger_build gọi buildAndPublishWithDagger()...', cls: 'log-info' },
+        { node: 'dagger', delay: 1500, msg: '[3/4] Dagger Engine :1234 mount dashboard-npm-cache → npm install (6s) & rsbuild build...', cls: 'log-info' },
+        { node: 'dashboard', delay: 2400, msg: '[4/4] POST /api/artifacts/publish → lưu SQLite3 (v1) & loadRemote() lên Dashboard!', cls: 'log-ok' },
+      ];
+      steps.forEach((s, idx) => {
+        simTimer = setTimeout(() => {
+          nodes.forEach((n) => n.classList.remove('sim-running'));
+          const target = nodes.find((n) => n.dataset.node === s.node);
+          if (target) target.classList.add('sim-running');
+          renderInspector(s.node);
+          appendLog(s.msg, s.cls);
+          if (idx === steps.length - 1) {
+            appendLog('✔ Hoàn tất! Artifact đã sẵn sàng tại http://localhost:3001', 'log-ok');
+          }
+        }, s.delay);
+      });
+    });
+  </script>
 </body>
 </html>

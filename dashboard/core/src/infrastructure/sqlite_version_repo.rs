@@ -1,200 +1,23 @@
-use sha2::{Digest, Sha256};
 use std::path::Path;
-use std::sync::Mutex;
-use std::time::{SystemTime, UNIX_EPOCH};
-use rusqlite::{params, Connection, OptionalExtension};
-use serde::{Deserialize, Serialize};
+
+use rusqlite::{params, OptionalExtension};
+
+use crate::domain::repository::VersionRepository;
 use crate::domain::version::{AppRecord, AppVersion, DomainError, VersionState};
-use crate::repository::traits::VersionRepository;
-
-#[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AuthUserRecord {
-    pub id: String,
-    pub email: String,
-    pub name: String,
-    pub role: String,
-    pub avatar_url: String,
-}
-
-fn hash_password(password: &str) -> String {
-    let mut hasher = Sha256::new();
-    hasher.update(b"dashboard-auth-salt:");
-    hasher.update(password.as_bytes());
-    format!("{:x}", hasher.finalize())
-}
-
-fn current_ms() -> i64 {
-    SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis() as i64)
-        .unwrap_or(0)
-}
+use crate::infrastructure::sqlite_db::{open_sqlite_connection, SharedSqliteConn};
 
 pub struct SqliteVersionRepository {
-    conn: Mutex<Connection>,
+    conn: SharedSqliteConn,
 }
 
 impl SqliteVersionRepository {
+    pub fn new(conn: SharedSqliteConn) -> Self {
+        Self { conn }
+    }
+
     pub fn open(db_path: &Path) -> Result<Self, DomainError> {
-        if let Some(parent) = db_path.parent() {
-            std::fs::create_dir_all(parent).map_err(|e| DomainError::Storage(e.to_string()))?;
-        }
-        let conn = Connection::open(db_path).map_err(|e| DomainError::Storage(e.to_string()))?;
-        conn.execute_batch(
-            "
-            PRAGMA journal_mode = WAL;
-            PRAGMA foreign_keys = ON;
-            CREATE TABLE IF NOT EXISTS artifacts (
-                name TEXT PRIMARY KEY,
-                label TEXT NOT NULL,
-                exposed_module TEXT NOT NULL DEFAULT './App',
-                description TEXT NOT NULL DEFAULT '',
-                icon TEXT NOT NULL DEFAULT '',
-                color TEXT NOT NULL DEFAULT '#2563eb',
-                owner TEXT NOT NULL DEFAULT '',
-                tags_json TEXT NOT NULL DEFAULT '[]',
-                active_version TEXT NOT NULL DEFAULT '',
-                updated_at INTEGER NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS artifact_versions (
-                id TEXT PRIMARY KEY,
-                artifact_name TEXT NOT NULL,
-                version TEXT NOT NULL,
-                state TEXT NOT NULL,
-                bundle_path TEXT NOT NULL,
-                bundle_hash TEXT NOT NULL,
-                file_count INTEGER NOT NULL DEFAULT 0,
-                created_at INTEGER NOT NULL,
-                UNIQUE(artifact_name, version),
-                FOREIGN KEY(artifact_name) REFERENCES artifacts(name) ON DELETE CASCADE
-            );
-            CREATE TABLE IF NOT EXISTS users (
-                id TEXT PRIMARY KEY,
-                email TEXT UNIQUE NOT NULL,
-                password_hash TEXT NOT NULL,
-                name TEXT NOT NULL,
-                role TEXT NOT NULL DEFAULT 'user',
-                avatar_url TEXT NOT NULL DEFAULT '',
-                created_at INTEGER NOT NULL
-            );
-            CREATE TABLE IF NOT EXISTS sessions (
-                token TEXT PRIMARY KEY,
-                user_id TEXT NOT NULL,
-                created_at INTEGER NOT NULL,
-                expires_at INTEGER NOT NULL,
-                FOREIGN KEY(user_id) REFERENCES users(id) ON DELETE CASCADE
-            );
-            ",
-        )
-        .map_err(|e| DomainError::Storage(e.to_string()))?;
-
-        let user_count: i64 = conn
-            .query_row("SELECT COUNT(*) FROM users", [], |r| r.get(0))
-            .unwrap_or(0);
-        if user_count == 0 {
-            let now = current_ms();
-            let _ = conn.execute(
-                "INSERT INTO users (id, email, password_hash, name, role, avatar_url, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![
-                    "u-001",
-                    "admin@dashboard.vn",
-                    hash_password("admin123"),
-                    "Võ Tiến Đạt",
-                    "admin",
-                    "",
-                    now
-                ],
-            );
-            let _ = conn.execute(
-                "INSERT INTO users (id, email, password_hash, name, role, avatar_url, created_at)
-                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
-                params![
-                    "u-002",
-                    "user@dashboard.vn",
-                    hash_password("user123"),
-                    "Thư ký HĐQT",
-                    "editor",
-                    "",
-                    now
-                ],
-            );
-        }
-
-        Ok(Self {
-            conn: Mutex::new(conn),
-        })
-    }
-
-    pub fn authenticate(&self, email: &str, password: &str) -> Result<(String, AuthUserRecord), DomainError> {
-        let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
-        let normalized = email.trim().to_lowercase();
-        let row: Option<(String, String, String, String, String, String)> = conn
-            .query_row(
-                "SELECT id, email, password_hash, name, role, avatar_url FROM users WHERE lower(email) = ?1",
-                params![normalized],
-                |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?, r.get(5)?)),
-            )
-            .optional()
-            .map_err(|e| DomainError::Storage(e.to_string()))?;
-
-        let Some((id, user_email, pw_hash, name, role, avatar_url)) = row else {
-            return Err(DomainError::InvalidPayload("Email hoặc mật khẩu không đúng.".to_string()));
-        };
-        if pw_hash != hash_password(password) {
-            return Err(DomainError::InvalidPayload("Email hoặc mật khẩu không đúng.".to_string()));
-        }
-
-        let now = current_ms();
-        let token_seed = format!("{id}:{now}:{}", pw_hash);
-        let token = hash_password(&token_seed);
-        let expires_at = now + 7 * 24 * 60 * 60 * 1000;
-        conn.execute(
-            "INSERT INTO sessions (token, user_id, created_at, expires_at) VALUES (?1, ?2, ?3, ?4)",
-            params![token, id, now, expires_at],
-        )
-        .map_err(|e| DomainError::Storage(e.to_string()))?;
-
-        Ok((
-            token,
-            AuthUserRecord {
-                id,
-                email: user_email,
-                name,
-                role,
-                avatar_url,
-            },
-        ))
-    }
-
-    pub fn get_session_user(&self, token: &str) -> Result<Option<AuthUserRecord>, DomainError> {
-        let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
-        let now = current_ms();
-        conn.query_row(
-            "SELECT u.id, u.email, u.name, u.role, u.avatar_url
-             FROM sessions s
-             JOIN users u ON u.id = s.user_id
-             WHERE s.token = ?1 AND s.expires_at > ?2",
-            params![token, now],
-            |r| {
-                Ok(AuthUserRecord {
-                    id: r.get(0)?,
-                    email: r.get(1)?,
-                    name: r.get(2)?,
-                    role: r.get(3)?,
-                    avatar_url: r.get(4)?,
-                })
-            },
-        )
-        .optional()
-        .map_err(|e| DomainError::Storage(e.to_string()))
-    }
-
-    pub fn delete_session(&self, token: &str) -> Result<(), DomainError> {
-        let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
-        conn.execute("DELETE FROM sessions WHERE token = ?1", params![token])
-            .map_err(|e| DomainError::Storage(e.to_string()))?;
-        Ok(())
+        let conn = open_sqlite_connection(db_path)?;
+        Ok(Self::new(conn))
     }
 
     fn row_to_app(row: &rusqlite::Row<'_>) -> rusqlite::Result<AppRecord> {

@@ -9,7 +9,7 @@ use crate::domain::strategy::VersionNumberingStrategy;
 use crate::domain::version::{
     is_valid_app_name, AppRecord, AppVersion, AppWithVersions, DomainError, VersionState,
 };
-use crate::repository::traits::VersionRepository;
+use crate::domain::repository::VersionRepository;
 
 #[derive(Debug, Deserialize)]
 pub struct PublishFileInput {

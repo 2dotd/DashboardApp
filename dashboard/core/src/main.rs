@@ -1,6 +1,6 @@
 mod api;
 mod domain;
-mod repository;
+mod infrastructure;
 mod service;
 
 use std::collections::HashMap;
@@ -9,7 +9,9 @@ use std::sync::{Arc, Mutex};
 
 use api::routes::{build_router, AppState};
 use domain::strategy::AutoIncrementStrategy;
-use repository::sqlite_repo::SqliteVersionRepository;
+use infrastructure::sqlite_auth_repo::SqliteAuthRepository;
+use infrastructure::sqlite_db::open_sqlite_connection;
+use infrastructure::sqlite_version_repo::SqliteVersionRepository;
 use service::commands::VersionService;
 
 #[tokio::main]
@@ -39,19 +41,19 @@ async fn main() {
 
     std::fs::create_dir_all(&remotes_dir).expect("Failed to create REMOTES_DIR");
 
-    let repo = Arc::new(
-        SqliteVersionRepository::open(&db_path).expect("Failed to open SQLite registry.db"),
-    );
+    let db_conn = open_sqlite_connection(&db_path).expect("Failed to open SQLite registry.db");
+    let version_repo = Arc::new(SqliteVersionRepository::new(db_conn.clone()));
+    let auth_repo = Arc::new(SqliteAuthRepository::new(db_conn));
     let strategy = Arc::new(AutoIncrementStrategy);
     let service = Arc::new(VersionService::new(
-        repo.clone(),
+        version_repo,
         strategy,
         remotes_dir.clone(),
     ));
 
     let state = AppState {
         service,
-        repo,
+        auth_repo,
         runtime_remotes: Arc::new(Mutex::new(HashMap::new())),
         ttl_ms,
         fallback_origin,
