@@ -1,0 +1,1110 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Go + SQLite Core Lifecycle & Version Control</title>
+  <style>
+    :root {
+      --bg: #0b1120;
+      --panel: #111827;
+      --panel-2: #1e293b;
+      --border: #283548;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --primary: #3b82f6;
+      --primary-hover: #2563eb;
+      --green: #10b981;
+      --amber: #f59e0b;
+      --red: #ef4444;
+      --purple: #8b5cf6;
+      --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      --sans: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: var(--sans);
+      font-size: 14px;
+      line-height: 1.45;
+    }
+    header.topbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 12px 20px;
+      background: #0f172a;
+      border-bottom: 1px solid var(--border);
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 700;
+      font-size: 16px;
+    }
+    .brand-tag {
+      font-size: 11px;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: rgba(59,130,246,0.18);
+      color: #93c5fd;
+      border: 1px solid rgba(59,130,246,0.35);
+    }
+    .stats-bar {
+      display: flex;
+      gap: 14px;
+      flex-wrap: wrap;
+      font-size: 12px;
+      color: var(--muted);
+    }
+    .stats-bar strong { color: var(--text); font-family: var(--mono); }
+
+    .layout {
+      display: grid;
+      grid-template-columns: 340px 1fr;
+      min-height: calc(100vh - 54px);
+    }
+    @media (max-width: 980px) {
+      .layout { grid-template-columns: 1fr; }
+    }
+    .sidebar {
+      border-right: 1px solid var(--border);
+      background: var(--panel);
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 18px;
+    }
+    .main {
+      padding: 18px 22px;
+      display: flex;
+      flex-direction: column;
+      gap: 16px;
+      overflow-x: hidden;
+    }
+
+    .card {
+      background: #0f172a;
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 14px;
+    }
+    .card-title {
+      margin: 0 0 10px;
+      font-size: 13px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    label {
+      display: block;
+      font-size: 12px;
+      color: var(--muted);
+      margin-bottom: 4px;
+      margin-top: 8px;
+    }
+    label:first-child { margin-top: 0; }
+    input[type="text"] {
+      width: 100%;
+      padding: 8px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 13px;
+    }
+    input[type="text"]:focus {
+      outline: none;
+      border-color: var(--primary);
+    }
+    .picker-row {
+      display: flex;
+      gap: 8px;
+      margin-top: 10px;
+    }
+    .file-label {
+      flex: 1;
+      text-align: center;
+      padding: 8px 10px;
+      background: var(--panel-2);
+      border: 1px dashed #475569;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      color: #cbd5e1;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .file-label:hover {
+      border-color: var(--primary);
+      background: rgba(59,130,246,0.1);
+    }
+    input[type="file"] { display: none; }
+
+    .selected-files-note {
+      font-size: 12px;
+      color: #93c5fd;
+      margin-top: 6px;
+      font-family: var(--mono);
+      word-break: break-all;
+    }
+
+    button, .btn {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      padding: 8px 12px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+      background: var(--panel-2);
+      color: var(--text);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      text-decoration: none;
+      transition: background 0.15s, opacity 0.15s, border-color 0.15s;
+    }
+    button:hover:not(:disabled), .btn:hover {
+      background: #273449;
+      border-color: #475569;
+    }
+    button:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+    button.primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+      width: 100%;
+      margin-top: 12px;
+    }
+    button.primary:hover:not(:disabled) {
+      background: var(--primary-hover);
+    }
+    button.step-btn {
+      background: #172554;
+      border-color: #1d4ed8;
+      color: #bfdbfe;
+    }
+    button.step-btn:hover:not(:disabled) {
+      background: #1e3a8a;
+    }
+    button.danger {
+      border-color: rgba(239,68,68,0.4);
+      color: #fca5a5;
+    }
+    button.success {
+      border-color: rgba(16,185,129,0.4);
+      color: #6ee7b7;
+    }
+
+    .preset-grid {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+    .preset-btn {
+      justify-content: space-between;
+      text-align: left;
+      font-size: 12px;
+      padding: 7px 10px;
+    }
+
+    .app-list {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+    .app-item {
+      padding: 10px 12px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: #0f172a;
+      cursor: pointer;
+      transition: border-color 0.15s, background 0.15s;
+    }
+    .app-item:hover { border-color: #475569; }
+    .app-item.active {
+      border-color: var(--primary);
+      background: rgba(59,130,246,0.12);
+    }
+    .app-item-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-weight: 600;
+    }
+    .app-item-sub {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+      display: flex;
+      justify-content: space-between;
+    }
+
+    .status-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      font-family: var(--mono);
+    }
+    .dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 50%;
+    }
+    .st-online { background: rgba(16,185,129,0.15); color: #6ee7b7; border: 1px solid rgba(16,185,129,0.35); }
+    .st-online .dot { background: var(--green); box-shadow: 0 0 8px var(--green); }
+    .st-building, .st-starting { background: rgba(59,130,246,0.15); color: #93c5fd; border: 1px solid rgba(59,130,246,0.35); }
+    .st-building .dot, .st-starting .dot { background: var(--primary); }
+    .st-stopped { background: rgba(148,163,184,0.15); color: #cbd5e1; border: 1px solid rgba(148,163,184,0.3); }
+    .st-stopped .dot { background: #94a3b8; }
+    .st-crashed, .st-failed { background: rgba(239,68,68,0.15); color: #fca5a5; border: 1px solid rgba(239,68,68,0.35); }
+    .st-crashed .dot, .st-failed .dot { background: var(--red); }
+
+    .app-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 12px;
+      padding: 14px 16px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+    }
+    .app-title-block h2 {
+      margin: 0;
+      font-size: 18px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .app-meta {
+      margin-top: 4px;
+      font-size: 12px;
+      color: var(--muted);
+      font-family: var(--mono);
+    }
+    .controls {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .workspace-grid {
+      display: grid;
+      grid-template-columns: 1fr 1.15fr;
+      gap: 16px;
+      align-items: start;
+    }
+    @media (max-width: 1250px) {
+      .workspace-grid { grid-template-columns: 1fr; }
+    }
+
+    .preview-frame {
+      width: 100%;
+      height: 450px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      background: #0b1120;
+    }
+
+    .version-strip {
+      display: flex;
+      gap: 8px;
+      overflow-x: auto;
+      padding-bottom: 6px;
+      margin-bottom: 12px;
+    }
+    .ver-chip {
+      min-width: 145px;
+      padding: 9px 11px;
+      border-radius: 8px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      cursor: pointer;
+      flex-shrink: 0;
+    }
+    .ver-chip:hover { border-color: #475569; }
+    .ver-chip.selected { border-color: var(--primary); background: rgba(59,130,246,0.1); }
+    .ver-chip.running { box-shadow: inset 0 0 0 1px var(--green); border-color: var(--green); }
+    .ver-chip-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-weight: 700;
+      font-family: var(--mono);
+    }
+    .ver-badge-live {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(16,185,129,0.2);
+      color: #6ee7b7;
+    }
+    .ver-badge-fail {
+      font-size: 10px;
+      padding: 1px 6px;
+      border-radius: 4px;
+      background: rgba(239,68,68,0.2);
+      color: #fca5a5;
+    }
+    .ver-badge-hot {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(245,158,11,0.18);
+      color: #fcd34d;
+    }
+    .ver-badge-cold {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: rgba(56,189,248,0.15);
+      color: #7dd3fc;
+    }
+    .ver-stats {
+      margin-top: 5px;
+      font-size: 11px;
+      font-family: var(--mono);
+      display: flex;
+      gap: 7px;
+    }
+    .c-add { color: #34d399; }
+    .c-mod { color: #fbbf24; }
+    .c-del { color: #f87171; }
+    .ver-note {
+      margin-top: 4px;
+      font-size: 11px;
+      color: var(--muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      max-width: 170px;
+    }
+
+    .tabs {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border-bottom: 1px solid var(--border);
+      margin-bottom: 12px;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+    .tab-btns { display: flex; gap: 4px; }
+    .tab-btn {
+      border: none;
+      border-bottom: 2px solid transparent;
+      border-radius: 0;
+      background: transparent;
+      padding: 8px 12px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+    .tab-btn.active {
+      color: #93c5fd;
+      border-bottom-color: var(--primary);
+      background: transparent;
+    }
+
+    .diff-box {
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      margin-bottom: 12px;
+      overflow: hidden;
+    }
+    .diff-head {
+      padding: 7px 12px;
+      background: var(--panel-2);
+      border-bottom: 1px solid var(--border);
+      font-family: var(--mono);
+      font-size: 12px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    pre.diff-pre, pre.log-pre {
+      margin: 0;
+      padding: 10px 12px;
+      font-family: var(--mono);
+      font-size: 12px;
+      overflow-x: auto;
+      max-height: 360px;
+      background: #070d19;
+      color: #cbd5e1;
+    }
+    .d-line { display: block; white-space: pre; padding: 0 4px; }
+    .d-add { background: rgba(16,185,129,0.16); color: #a7f3d0; }
+    .d-del { background: rgba(239,68,68,0.16); color: #fecaca; }
+    .d-hunk { color: #93c5fd; }
+
+    .file-table {
+      width: 100%;
+      border-collapse: collapse;
+      font-family: var(--mono);
+      font-size: 12px;
+    }
+    .file-table th, .file-table td {
+      text-align: left;
+      padding: 6px 8px;
+      border-bottom: 1px solid var(--border);
+    }
+    .file-table tr:hover td { background: rgba(255,255,255,0.03); }
+    .clickable-file { color: #93c5fd; cursor: pointer; text-decoration: underline; }
+
+    .toast {
+      position: fixed;
+      bottom: 18px;
+      right: 18px;
+      padding: 11px 16px;
+      border-radius: 8px;
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: var(--text);
+      box-shadow: 0 10px 25px rgba(0,0,0,0.45);
+      z-index: 50;
+      max-width: 420px;
+      font-size: 13px;
+    }
+    .toast.err { border-color: var(--red); color: #fecaca; }
+    .toast.ok { border-color: var(--green); color: #a7f3d0; }
+    .empty-hero {
+      padding: 48px 24px;
+      text-align: center;
+      color: var(--muted);
+      border: 1px dashed var(--border);
+      border-radius: 12px;
+    }
+  </style>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span>Go + SQLite Core Lifecycle &amp; Version Control</span>
+      <span class="brand-tag">FastCDC + Zstd External CAS</span>
+    </div>
+    <div class="stats-bar" id="statsBar" style="align-items:center">
+      <span>SQLite Index: <strong id="stMeta">0 B</strong></span>
+      <span>External CAS (Zstd): <strong id="stStored">0 B</strong></span>
+      <span>Logical: <strong id="stRaw">0 B</strong> (<strong id="stSaved" style="color:#34d399">0%</strong> saved)</span>
+      <span>Cache: <strong id="stHotCold">0 HOT · 0 COLD</strong></span>
+      <button type="button" style="padding:4px 9px;font-size:11px" onclick="window._runGC()" title="Prune cold compiled artifacts & sweep unreferenced Zstd chunks">🧹 Prune &amp; GC</button>
+    </div>
+  </header>
+
+  <div class="layout">
+    <aside class="sidebar">
+      <div class="card">
+        <div class="card-title">
+          <span>Upload Code Folder</span>
+          <span style="font-size:11px;text-transform:none;color:#93c5fd">Auto Build &amp; Run</span>
+        </div>
+        <form id="uploadForm">
+          <label for="inAppName">App ID (same ID = increments version +1)</label>
+          <input id="inAppName" type="text" placeholder="e.g. order-service" required />
+
+          <label for="inLabel">Display Name (optional)</label>
+          <input id="inLabel" type="text" placeholder="e.g. Order Service" />
+
+          <label for="inNote">Version Changelog / Note</label>
+          <input id="inNote" type="text" placeholder="e.g. Add search & stats endpoint" />
+
+          <div class="picker-row">
+            <label class="file-label" for="folderInput">
+              📁 Pick Code Folder
+            </label>
+            <input id="folderInput" type="file" webkitdirectory directory multiple />
+
+            <label class="file-label" for="zipInput">
+              🗜️ Or .zip
+            </label>
+            <input id="zipInput" type="file" accept=".zip" />
+          </div>
+
+          <div id="pickedSummary" class="selected-files-note">No folder selected yet.</div>
+
+          <button type="submit" class="primary" id="btnUpload">
+            ⬆ Upload, Store Version, Build &amp; Run
+          </button>
+        </form>
+      </div>
+
+      <div class="card" id="presetsCard" style="display:none">
+        <div class="card-title">
+          <span>1-Click Sample Folders</span>
+          <span style="font-size:11px;text-transform:none">Go Compiled App</span>
+        </div>
+        <div class="preset-grid" id="presetsList"></div>
+      </div>
+
+      <div>
+        <div class="card-title" style="padding:0 4px">
+          <span>Managed Applications</span>
+        </div>
+        <div class="app-list" id="appsList"></div>
+      </div>
+    </aside>
+
+    <main class="main" id="mainArea">
+      <div class="empty-hero">
+        <h3 style="color:var(--text);margin-top:0">No application selected</h3>
+        <p>Pick any Go, Node.js, or HTML code folder on the left—or click a <strong>1-Click Sample Folder (v1 → v2 → v3)</strong>—to compile, run, inspect stored SQLite diffs, and test Revert &amp; Forward.</p>
+      </div>
+    </main>
+  </div>
+
+  <div id="toastBox" style="display:none" class="toast"></div>
+
+  <script>
+    let state = {
+      apps: [],
+      examples: [],
+      selectedApp: null,
+      appDetail: null,
+      versions: [],
+      inspectedVerNum: null,
+      versionDetail: null,
+      activeTab: 'changes', // 'changes' | 'files' | 'logs'
+      openedFileContent: null,
+      pickedFiles: [],
+      busy: false,
+      lastIframeKey: ''
+    };
+
+    const $ = (id) => document.getElementById(id);
+
+    function showToast(msg, kind = 'ok') {
+      const box = $('toastBox');
+      box.textContent = msg;
+      box.className = 'toast ' + kind;
+      box.style.display = 'block';
+      clearTimeout(showToast._t);
+      showToast._t = setTimeout(() => { box.style.display = 'none'; }, 4200);
+    }
+
+    function fmtBytes(n) {
+      if (!n || n <= 0) return '0 B';
+      const units = ['B', 'KB', 'MB', 'GB'];
+      let i = 0, val = n;
+      while (val >= 1024 && i < units.length - 1) { val /= 1024; i++; }
+      return `${val.toFixed(i === 0 ? 0 : 1)} ${units[i]}`;
+    }
+
+    function esc(s) {
+      return String(s ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    const API_PREFIX = window.location.pathname.startsWith('/lifecycle') ? '/api/lifecycle' : '/api';
+
+    async function api(url, opts) {
+      const targetUrl = url.startsWith('/api/') ? API_PREFIX + url.slice(4) : url;
+      const res = await fetch(targetUrl, opts);
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || data.ok === false) {
+        const err = new Error(data.error || `HTTP ${res.status}`);
+        err.payload = data;
+        throw err;
+      }
+      return data;
+    }
+
+    // Folder & Zip inputs
+    $('folderInput').addEventListener('change', (e) => {
+      const list = Array.from(e.target.files || []);
+      state.pickedFiles = list;
+      $('zipInput').value = '';
+      if (list.length > 0) {
+        const rel = list[0].webkitRelativePath || list[0].name;
+        const folder = rel.includes('/') ? rel.split('/')[0] : rel;
+        $('pickedSummary').textContent = `${list.length} file(s) from "${folder}"`;
+        if (!$('inAppName').value.trim()) {
+          $('inAppName').value = folder.toLowerCase().replace(/[^a-z0-9_-]+/g, '-').replace(/-v\d+$/, '');
+        }
+      } else {
+        $('pickedSummary').textContent = 'No folder selected yet.';
+      }
+    });
+
+    $('zipInput').addEventListener('change', (e) => {
+      const list = Array.from(e.target.files || []);
+      state.pickedFiles = list;
+      $('folderInput').value = '';
+      if (list.length > 0) {
+        $('pickedSummary').textContent = `Archive: ${list[0].name} (${fmtBytes(list[0].size)})`;
+        if (!$('inAppName').value.trim()) {
+          $('inAppName').value = list[0].name.replace(/\.zip$/i, '').toLowerCase().replace(/[^a-z0-9_-]+/g, '-');
+        }
+      }
+    });
+
+    $('uploadForm').addEventListener('submit', async (e) => {
+      e.preventDefault();
+      if (state.busy) return;
+      if (state.pickedFiles.length === 0) {
+        showToast('Please select a code folder or .zip file first.', 'err');
+        return;
+      }
+      const appName = $('inAppName').value.trim();
+      const fd = new FormData();
+      fd.append('appName', appName);
+      fd.append('label', $('inLabel').value.trim());
+      fd.append('note', $('inNote').value.trim());
+      for (const f of state.pickedFiles) {
+        fd.append('paths', f.webkitRelativePath || f.name);
+        fd.append('files', f);
+      }
+
+      setBusy(true, 'Uploading, storing version, building & starting...');
+      try {
+        const res = await api('/api/apps/upload', { method: 'POST', body: fd });
+        showToast(`Deployed ${appName} v${res.version.versionNum} — ONLINE!`, 'ok');
+        $('inNote').value = '';
+        state.selectedApp = appName;
+        state.inspectedVerNum = res.version.versionNum;
+        await refreshAll(true);
+      } catch (err) {
+        showToast(`Deploy failed: ${err.message}`, 'err');
+        if (err.payload?.version) {
+          state.selectedApp = appName;
+          state.inspectedVerNum = err.payload.version.versionNum;
+          state.activeTab = 'logs';
+        }
+        await refreshAll(true);
+      } finally {
+        setBusy(false);
+      }
+    });
+
+    async function deployPreset(preset) {
+      if (state.busy) return;
+      setBusy(true, `Deploying ${preset.title}...`);
+      try {
+        const res = await api('/api/apps/upload-local', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            appName: preset.appName,
+            label: preset.appLabel,
+            note: preset.note,
+            dirPath: preset.dirPath
+          })
+        });
+        $('inAppName').value = preset.appName;
+        $('inLabel').value = preset.appLabel;
+        state.selectedApp = preset.appName;
+        state.inspectedVerNum = res.version.versionNum;
+        showToast(`Built & started ${preset.appName} v${res.version.versionNum}!`, 'ok');
+        await refreshAll(true);
+      } catch (err) {
+        showToast(`Preset deploy error: ${err.message}`, 'err');
+        await refreshAll(true);
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    async function doAction(endpoint, bodyObj, successPrefix) {
+      if (!state.selectedApp || state.busy) return;
+      setBusy(true);
+      try {
+        const opts = { method: 'POST' };
+        if (bodyObj) {
+          opts.headers = { 'Content-Type': 'application/json' };
+          opts.body = JSON.stringify(bodyObj);
+        }
+        const res = await api(`/api/apps/${encodeURIComponent(state.selectedApp)}/${endpoint}`, opts);
+        if (res.version) {
+          state.inspectedVerNum = res.version.versionNum;
+          showToast(`${successPrefix} -> v${res.version.versionNum}`, 'ok');
+        } else {
+          showToast(successPrefix, 'ok');
+        }
+        await refreshAll(true);
+      } catch (err) {
+        showToast(err.message, 'err');
+      } finally {
+        setBusy(false);
+      }
+    }
+
+    function setBusy(flag, label) {
+      state.busy = flag;
+      const btn = $('btnUpload');
+      if (btn) {
+        btn.disabled = flag;
+        btn.textContent = flag ? (label || 'Working...') : '⬆ Upload, Store Version, Build & Run';
+      }
+    }
+
+    async function loadStats() {
+      const data = await api('/api/stats');
+      const st = data.stats;
+      $('stMeta').textContent = fmtBytes(st.sqliteMetadataBytes);
+      $('stRaw').textContent = `${fmtBytes(st.logicalRawBytes)}`;
+      $('stStored').textContent = `${fmtBytes(st.externalCasBytes)} (${st.uniqueChunksCount} chunks)`;
+      $('stSaved').textContent = `${(st.savingsPercent || 0).toFixed(1)}%`;
+      $('stHotCold').textContent = `${st.hotArtifactsCount} HOT · ${st.coldVersionsCount} COLD (limit ${st.hotArtifactLimit})`;
+
+      state.examples = data.examples || [];
+      const card = $('presetsCard');
+      if (state.examples.length > 0) {
+        card.style.display = 'block';
+        $('presetsList').innerHTML = state.examples.map((ex, idx) => `
+          <button type="button" class="preset-btn" onclick="window._runPreset(${idx})">
+            <span>▶ ${esc(ex.title)}</span>
+            <span style="color:var(--muted);font-family:var(--mono)">${esc(ex.appName)}</span>
+          </button>
+        `).join('');
+      }
+    }
+    window._runPreset = (idx) => deployPreset(state.examples[idx]);
+    window._runGC = async () => {
+      try {
+        const res = await api('/api/gc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: '{}' });
+        const rep = res.report;
+        showToast(`GC done: pruned ${rep.artifactsPruned} cold artifact(s), swept ${rep.chunksSwept} chunk(s), reclaimed ${fmtBytes(rep.bytesReclaimed)}.`, 'ok');
+        await refreshAll(true);
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    };
+    window._togglePin = async (verNum, nextPinned) => {
+      try {
+        await api(`/api/apps/${encodeURIComponent(state.selectedApp)}/versions/${verNum}/pin`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ pinned: nextPinned })
+        });
+        showToast(nextPinned ? `Pinned v${verNum} (artifact protected from GC)` : `Unpinned v${verNum}`, 'ok');
+        await refreshAll(true);
+      } catch (err) {
+        showToast(err.message, 'err');
+      }
+    };
+
+    async function refreshAll(forceVersionReload = false) {
+      await loadStats();
+      const appsRes = await api('/api/apps');
+      state.apps = appsRes.apps || [];
+      renderAppsSidebar();
+
+      if (!state.selectedApp && state.apps.length > 0) {
+        state.selectedApp = state.apps[0].name;
+      }
+      if (state.selectedApp) {
+        try {
+          const det = await api(`/api/apps/${encodeURIComponent(state.selectedApp)}`);
+          state.appDetail = det.app;
+          state.versions = det.versions || [];
+          const validInspected = state.versions.some((v) => v.versionNum === state.inspectedVerNum);
+          if (!validInspected) {
+            state.inspectedVerNum = det.app.activeVersion || (state.versions[0] && state.versions[0].versionNum) || null;
+            forceVersionReload = true;
+          }
+          if (state.inspectedVerNum && (forceVersionReload || !state.versionDetail || state.versionDetail.version.versionNum !== state.inspectedVerNum || state.versionDetail.version.appName !== state.selectedApp)) {
+            state.openedFileContent = null;
+            state.versionDetail = await api(`/api/apps/${encodeURIComponent(state.selectedApp)}/versions/${state.inspectedVerNum}`);
+          }
+          renderMain();
+        } catch {
+          state.selectedApp = null;
+        }
+      }
+    }
+
+    function renderAppsSidebar() {
+      const box = $('appsList');
+      if (state.apps.length === 0) {
+        box.innerHTML = `<div style="color:var(--muted);font-size:12px;padding:6px">No apps uploaded yet.</div>`;
+        return;
+      }
+      box.innerHTML = state.apps.map((a) => `
+        <div class="app-item ${a.name === state.selectedApp ? 'active' : ''}" onclick="window._selectApp('${esc(a.name)}')">
+          <div class="app-item-top">
+            <span>${esc(a.label)}</span>
+            <span class="status-pill st-${esc(a.runtimeState)}"><span class="dot"></span>${esc(a.runtimeState)}</span>
+          </div>
+          <div class="app-item-sub">
+            <span>Active: v${a.activeVersion} / Latest: v${a.latestVersion}</span>
+            <span>${a.port ? ':' + a.port : '—'}</span>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    window._selectApp = async (name) => {
+      state.selectedApp = name;
+      const found = state.apps.find((x) => x.name === name);
+      if (found) {
+        $('inAppName').value = found.name;
+        $('inLabel').value = found.label;
+        state.inspectedVerNum = found.activeVersion || found.latestVersion;
+      }
+      await refreshAll(true);
+    };
+
+    window._inspectVer = async (verNum) => {
+      state.inspectedVerNum = verNum;
+      state.openedFileContent = null;
+      state.versionDetail = await api(`/api/apps/${encodeURIComponent(state.selectedApp)}/versions/${verNum}`);
+      renderMain();
+    };
+
+    window._setTab = (tab) => {
+      state.activeTab = tab;
+      renderInspectorBody();
+    };
+
+    window._openFile = async (filePath) => {
+      const res = await api(`/api/apps/${encodeURIComponent(state.selectedApp)}/versions/${state.inspectedVerNum}/file?path=${encodeURIComponent(filePath)}`);
+      state.openedFileContent = res;
+      renderInspectorBody();
+    };
+
+    window._revert = () => doAction('revert', null, 'Reverted active version');
+    window._forward = () => doAction('forward', null, 'Advanced active version');
+    window._checkout = (v) => doAction('checkout', { version: v }, 'Switched active version');
+    window._stop = () => doAction('stop', null, 'Stopped app');
+    window._start = () => doAction('start', null, 'Started app');
+    window._reloadFrame = () => {
+      const fr = document.getElementById('liveIframe');
+      if (fr && state.appDetail) {
+        fr.src = `${state.appDetail.liveUrl}?_t=${Date.now()}`;
+      }
+    };
+
+    function formatDiffHTML(patch) {
+      if (!patch) return '<span class="d-line" style="color:var(--muted)">(No line changes)</span>';
+      return patch.split('\n').map((line) => {
+        let cls = 'd-line';
+        if (line.startsWith('+++') || line.startsWith('---') || line.startsWith('@@')) cls += ' d-hunk';
+        else if (line.startsWith('+')) cls += ' d-add';
+        else if (line.startsWith('-')) cls += ' d-del';
+        return `<span class="${cls}">${esc(line)}</span>`;
+      }).join('');
+    }
+
+    function renderMain() {
+      const app = state.appDetail;
+      if (!app) return;
+
+      const iframeKey = `${app.name}|${app.activeVersion}|${app.runtimeState}|${app.port}`;
+      const existingFrame = document.getElementById('liveIframe');
+
+      // If structure isn't mounted for this app yet, render full shell; otherwise update controls & inspector cleanly without flickering iframe!
+      if (!existingFrame || state.lastRenderedApp !== app.name) {
+        state.lastRenderedApp = app.name;
+        $('mainArea').innerHTML = `
+          <div class="app-header" id="appHeaderBox"></div>
+          <div class="workspace-grid">
+            <div class="card">
+              <div class="card-title">
+                <span>Live Running Process Preview</span>
+                <div style="display:flex;gap:8px;align-items:center">
+                  <button type="button" style="padding:3px 8px;font-size:11px" onclick="window._reloadFrame()">↻ Reload</button>
+                  <a id="liveLink" class="btn" style="padding:3px 8px;font-size:11px" target="_blank" rel="noopener">Open ↗</a>
+                </div>
+              </div>
+              <iframe id="liveIframe" class="preview-frame" title="Live App Preview"></iframe>
+            </div>
+
+            <div class="card">
+              <div class="card-title">
+                <span>SQLite Version Timeline &amp; Stored Changes</span>
+                <span id="timelineCount" style="font-family:var(--mono);font-size:11px"></span>
+              </div>
+              <div class="version-strip" id="versionStrip"></div>
+              <div id="inspectorContainer"></div>
+            </div>
+          </div>
+        `;
+      }
+
+      // Header & Controls
+      $('appHeaderBox').innerHTML = `
+        <div class="app-title-block">
+          <h2>
+            <span>${esc(app.label)}</span>
+            <span class="status-pill st-${esc(app.runtimeState)}"><span class="dot"></span>${esc(app.runtimeState)}</span>
+          </h2>
+          <div class="app-meta">
+            ID: ${esc(app.name)} · Running: <strong>v${app.activeVersion}</strong> (Latest: v${app.latestVersion})
+            ${app.port ? ` · Internal: 127.0.0.1:${app.port} · PID: ${app.pid}` : ''}
+            ${app.lastError ? ` · <span style="color:#fca5a5">${esc(app.lastError)}</span>` : ''}
+          </div>
+        </div>
+        <div class="controls">
+          <button type="button" class="step-btn" onclick="window._revert()" ${!app.canRevert || state.busy ? 'disabled' : ''}>
+            ◀ Revert ${app.canRevert ? `(to v${app.revertTarget})` : ''}
+          </button>
+          <button type="button" class="step-btn" onclick="window._forward()" ${!app.canForward || state.busy ? 'disabled' : ''}>
+            Forward ${app.canForward ? `(to v${app.forwardTarget})` : ''} ▶
+          </button>
+          ${app.runtimeState === 'online' || app.runtimeState === 'starting'
+            ? `<button type="button" class="danger" onclick="window._stop()" ${state.busy ? 'disabled' : ''}>⏹ Stop</button>`
+            : `<button type="button" class="success" onclick="window._start()" ${state.busy || app.latestVersion === 0 ? 'disabled' : ''}>▶ Start</button>`
+          }
+        </div>
+      `;
+
+      $('liveLink').href = app.liveUrl;
+      if (state.lastIframeKey !== iframeKey) {
+        state.lastIframeKey = iframeKey;
+        $('liveIframe').src = `${app.liveUrl}?_v=${app.activeVersion}&_t=${Date.now()}`;
+      }
+
+      // Version Strip
+      $('timelineCount').textContent = `${state.versions.length} version(s) in SQLite`;
+      $('versionStrip').innerHTML = state.versions.map((v) => `
+        <div class="ver-chip ${v.versionNum === state.inspectedVerNum ? 'selected' : ''} ${v.isActive ? 'running' : ''}"
+             onclick="window._inspectVer(${v.versionNum})">
+          <div class="ver-chip-head">
+            <span>${v.pinned ? '📌 ' : ''}v${v.versionNum} ${v.parentVersionNum ? `<span style="color:var(--muted);font-weight:400;font-size:11px">←v${v.parentVersionNum}</span>` : ''}</span>
+            <span style="display:flex;gap:4px">
+              ${v.isActive ? '<span class="ver-badge-live">ACTIVE</span>' : (v.buildStatus === 'failed' ? '<span class="ver-badge-fail">FAILED</span>' : '')}
+              ${v.buildStatus === 'ready' ? (v.artifactCached ? '<span class="ver-badge-hot" title="Compiled artifact cached for instant switch">HOT</span>' : '<span class="ver-badge-cold" title="Artifact pruned; source preserved, auto-rebuilds on switch">COLD</span>') : ''}
+            </span>
+          </div>
+          <div class="ver-stats">
+            <span class="c-add">+${v.filesAdded}</span>
+            <span class="c-mod">~${v.filesModified}</span>
+            <span class="c-del">-${v.filesDeleted}</span>
+            <span style="color:var(--muted)">(${v.filesTotal}f)</span>
+          </div>
+          <div class="ver-note" title="${esc(v.note)}">${esc(v.note)}</div>
+        </div>
+      `).join('');
+
+      renderInspectorBody();
+    }
+
+    function renderInspectorBody() {
+      const box = $('inspectorContainer');
+      if (!box) return;
+      const vd = state.versionDetail;
+      if (!vd) {
+        box.innerHTML = `<div style="color:var(--muted)">Select a version above to inspect its changes.</div>`;
+        return;
+      }
+      const v = vd.version;
+      const changes = vd.changes || [];
+      const files = vd.files || [];
+      const isRunningThis = state.appDetail && state.appDetail.activeVersion === v.versionNum;
+
+      let tabBody = '';
+      if (state.activeTab === 'changes') {
+        if (changes.length === 0) {
+          tabBody = `<div style="padding:16px;color:var(--muted)">No file differences vs parent version v${v.parentVersionNum} (100% deduplicated in SQLite).</div>`;
+        } else {
+          tabBody = changes.map((c) => `
+            <div class="diff-box">
+              <div class="diff-head">
+                <span><strong>[${esc(c.changeType.toUpperCase())}]</strong> ${esc(c.path)}</span>
+                <span><span class="c-add">+${c.linesAdded}</span> / <span class="c-del">-${c.linesRemoved}</span></span>
+              </div>
+              <pre class="diff-pre">${formatDiffHTML(c.diffPatch)}</pre>
+            </div>
+          `).join('');
+        }
+      } else if (state.activeTab === 'files') {
+        tabBody = `
+          ${state.openedFileContent ? `
+            <div class="diff-box" style="margin-bottom:12px">
+              <div class="diff-head">
+                <span>📄 ${esc(state.openedFileContent.path)} (v${state.openedFileContent.version})</span>
+                <button type="button" style="padding:2px 7px;font-size:11px" onclick="state.openedFileContent=null;renderInspectorBody()">Close</button>
+              </div>
+              <pre class="diff-pre">${esc(state.openedFileContent.content)}</pre>
+            </div>
+          ` : ''}
+          <table class="file-table">
+            <thead><tr><th>Path</th><th>Layer</th><th>Size</th><th>FastCDC Chunks</th><th>File SHA-256</th></tr></thead>
+            <tbody>
+              ${files.map((f) => `
+                <tr>
+                  <td>${f.layer === 'source'
+                    ? `<span class="clickable-file" onclick="window._openFile('${esc(f.path)}')">${esc(f.path)}</span>`
+                    : esc(f.path)}</td>
+                  <td>${esc(f.layer)}</td>
+                  <td>${fmtBytes(f.size)}</td>
+                  <td>${f.chunkCount || 1}</td>
+                  <td style="color:var(--muted)">${esc(f.sha256.slice(0, 12))}…</td>
+                </tr>
+              `).join('')}
+            </tbody>
+          </table>
+        `;
+      } else {
+        const procLogs = (state.appDetail?.recentLogs || []).join('\n');
+        tabBody = `
+          <div class="diff-box">
+            <div class="diff-head">
+              <span>Compiler / Build Output (v${v.versionNum} · ${v.buildStatus.toUpperCase()} · ${v.buildDurationMs}ms)</span>
+              <span>Run: <code>${esc(v.runCommand || '—')}</code></span>
+            </div>
+            <pre class="log-pre">${esc(v.buildLog || '(no build output)')}</pre>
+          </div>
+          <div class="diff-box">
+            <div class="diff-head"><span>Live Supervisor &amp; Process Console Logs</span></div>
+            <pre class="log-pre">${esc(procLogs || '(no runtime logs yet)')}</pre>
+          </div>
+        `;
+      }
+
+      box.innerHTML = `
+        <div class="tabs">
+          <div class="tab-btns">
+            <button type="button" class="tab-btn ${state.activeTab === 'changes' ? 'active' : ''}" onclick="window._setTab('changes')">
+              Changes (${changes.length})
+            </button>
+            <button type="button" class="tab-btn ${state.activeTab === 'files' ? 'active' : ''}" onclick="window._setTab('files')">
+              SQLite Files (${files.length})
+            </button>
+            <button type="button" class="tab-btn ${state.activeTab === 'logs' ? 'active' : ''}" onclick="window._setTab('logs')">
+              Build &amp; Process Logs
+            </button>
+          </div>
+          <div style="display:flex;gap:6px;align-items:center">
+            <button type="button" style="padding:5px 9px;font-size:12px" onclick="window._togglePin(${v.versionNum}, ${!v.pinned})">
+              ${v.pinned ? '📌 Unpin' : '📌 Pin Artifact'}
+            </button>
+            ${!isRunningThis && v.buildStatus === 'ready'
+              ? `<button type="button" class="step-btn" style="padding:5px 10px;font-size:12px" onclick="window._checkout(${v.versionNum})">⚡ Switch Running App to v${v.versionNum}${v.artifactCached ? '' : ' (Rebuild)'}</button>`
+              : ''}
+          </div>
+        </div>
+        <div>${tabBody}</div>
+      `;
+    }
+
+    refreshAll(true);
+    setInterval(() => { if (!state.busy) refreshAll(false); }, 3000);
+  </script>
+</body>
+</html>

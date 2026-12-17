@@ -54,6 +54,7 @@ export const App: React.FC = () => {
   const [registryError, setRegistryError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [activeName, setActiveName] = useState<string | null>(() => readActiveNameFromUrl());
+  const [showLifecycle, setShowLifecycle] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const knownStatus = useRef<Map<string, string>>(new Map());
   const initialized = useRef(false);
@@ -172,8 +173,19 @@ export const App: React.FC = () => {
               variant="ghost"
               size="sm"
               label="DashboardApp"
-              onClick={() => openRemote(null)}
+              onClick={() => {
+                setShowLifecycle(false);
+                openRemote(null);
+              }}
             />
+            {!activeRemote && (
+              <Button
+                variant={showLifecycle ? 'primary' : 'secondary'}
+                size="sm"
+                label={showLifecycle ? '← Ứng dụng' : 'Lifecycle & VCS'}
+                onClick={() => setShowLifecycle((v) => !v)}
+              />
+            )}
             {activeRemote && (
               <Button
                 variant="secondary"
@@ -208,6 +220,12 @@ export const App: React.FC = () => {
           </VStack>
         ) : activeRemote && hostContext ? (
           <RemoteAppView remote={activeRemote} host={hostContext} />
+        ) : showLifecycle ? (
+          <iframe
+            src="/lifecycle/"
+            title="Core Lifecycle & Version Control"
+            style={{ width: '100%', height: 'calc(100vh - 110px)', border: 'none', borderRadius: 10 }}
+          />
         ) : (
           <VStack gap={4} maxWidth={1120} width="100%" className="manager-center">
             <Heading level={3}>Ứng dụng</Heading>

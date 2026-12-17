@@ -11,6 +11,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { handleRegistryRequest } from './registryCore.mjs';
 import { servePublished } from './remotesStore.mjs';
+import { handleLifecycleProxy } from './lifecycleProxy.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const DIST_DIR = path.resolve(process.env.DIST_DIR ?? path.join(__dirname, '..', 'dist'));
@@ -72,6 +73,7 @@ function serveStatic(req, res) {
 
 const server = http.createServer(async (req, res) => {
   try {
+    if (await handleLifecycleProxy(req, res)) return;
     if (await handleRegistryRequest(req, res)) return;
 
     // Bundle app con đã publish: /remotes/<name>/*

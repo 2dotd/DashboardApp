@@ -4,6 +4,7 @@ import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
 import mfConfig from './module-federation.config';
 import { registryMiddleware } from './server/registryCore.mjs';
 import { remotesStaticMiddleware } from './server/remotesStore.mjs';
+import { lifecycleProxyMiddleware } from './server/lifecycleProxy.mjs';
 
 export default defineConfig({
   plugins: [pluginReact(), pluginModuleFederation(mfConfig)],
@@ -20,6 +21,7 @@ export default defineConfig({
         // /remotes/<name>/* : bundle app con đã publish (cùng origin với Host)
         middlewares.unshift(remotesStaticMiddleware);
         middlewares.unshift(registryMiddleware);
+        middlewares.unshift(lifecycleProxyMiddleware);
       },
     ],
   },

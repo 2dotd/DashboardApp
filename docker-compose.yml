@@ -1,15 +1,35 @@
 services:
-  # Dashboard Host: giao diện + Registry API (SQLite3) + host bundle app con đã publish
+  # Core Lifecycle & Version Control Manager (Go + SQLite Metadata-Only + External Zstd CAS + FastCDC)
+  lifecycle-manager:
+    build:
+      context: ./lifecycle-manager
+    container_name: dashboard-lifecycle-manager
+    ports:
+      - "4000:4000"
+    environment:
+      LIFECYCLE_ADDR: ":4000"
+      LIFECYCLE_DATA_DIR: /srv/lifecycle-data
+      LIFECYCLE_HOT_ARTIFACTS: "5"
+      DASHBOARD_URL: http://dashboard
+    volumes:
+      - lifecycle_data:/srv/lifecycle-data
+    restart: unless-stopped
+
+  # Dashboard Host: giao diện + Registry API (SQLite3) + proxy sang Lifecycle Manager
   dashboard:
     build:
       context: ./dashboard
     container_name: dashboard-host-app
     ports:
       - "3001:80"
+    depends_on:
+      lifecycle-manager:
+        condition: service_healthy
     environment:
       REGISTRY_TTL_MS: "30000"
       REMOTES_DIR: /srv/remotes
       PUBLIC_BASE_URL: http://localhost:3001
+      LIFECYCLE_URL: http://lifecycle-manager:4000
     volumes:
       - remotes_store:/srv/remotes
       - ./dashboard/public/remotes.json:/app/dist/remotes.json:ro
@@ -41,3 +61,4 @@ services:
 
 volumes:
   remotes_store:
+  lifecycle_data:
