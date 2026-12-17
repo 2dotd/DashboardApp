@@ -1,11 +1,8 @@
-# Stage 1: Build the Module Federation Host App
-FROM node:22-alpine AS builder
+# Stage 1: Build Frontend (Rsbuild + Astryx)
+FROM node:22-alpine AS fe-builder
 
 WORKDIR /app
 
-# Cache npm dùng chung giữa các app (BuildKit cache mount):
-# - Không phải tải lại tarball mỗi lần build
-# - id=npm-cache + sharing=shared => app-avm, app-cic, dashboard dùng chung 1 cache
 COPY package.json package-lock.json* ./
 RUN --mount=type=cache,id=npm-cache,target=/root/.npm,sharing=shared \
     npm ci --no-audit --no-fund
@@ -13,24 +10,35 @@ RUN --mount=type=cache,id=npm-cache,target=/root/.npm,sharing=shared \
 COPY . .
 RUN npm run build
 
-# Stage 2: Node server (static bundle + Registry API cho app con tự đăng ký)
-FROM node:22-alpine AS runner
+# Stage 2: Build Rust Core (Axum + SQLite3 bundled)
+FROM rust:1.85-alpine AS core-builder
+
+RUN apk add --no-cache musl-dev
+WORKDIR /app/core
+
+COPY core/Cargo.toml core/Cargo.lock* ./
+COPY core/src ./src
+RUN --mount=type=cache,id=cargo-registry,target=/usr/local/cargo/registry,sharing=shared \
+    --mount=type=cache,id=cargo-target,target=/app/core/target,sharing=shared \
+    cargo build --release && cp target/release/dashboard-core /tmp/dashboard-core
+
+# Stage 3: Minimal runtime (Rust binary + static dist/)
+FROM alpine:3.21 AS runner
 
 WORKDIR /app
-ENV NODE_ENV=production \
-    PORT=80 \
-    REGISTRY_TTL_MS=30000 \
-    REMOTES_DIR=/srv/remotes
+ENV PORT=80 \
+    DIST_DIR=/app/dist \
+    REMOTES_DIR=/srv/remotes \
+    REGISTRY_TTL_MS=30000
 
-# Nơi lưu bundle app con đã publish (được mount bằng docker volume)
-RUN mkdir -p /srv/remotes
+RUN apk add --no-cache libgcc wget
 
-COPY --from=builder /app/dist ./dist
-COPY server ./server
+COPY --from=fe-builder /app/dist ./dist
+COPY --from=core-builder /tmp/dashboard-core ./dashboard-core
 
 EXPOSE 80
 
 HEALTHCHECK --interval=15s --timeout=3s --retries=3 \
-  CMD wget -q -O /dev/null http://127.0.0.1/api/remotes || exit 1
+  CMD wget -q -O /dev/null http://127.0.0.1/api/artifacts || exit 1
 
-CMD ["node", "server/index.mjs"]
+CMD ["/app/dashboard-core"]

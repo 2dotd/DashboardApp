@@ -1,0 +1,14 @@
+{
+  "name": "dashboard-dagger-ci",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Dagger build runner cho DashboardApp với shared npm cache",
+  "scripts": {
+    "build:app": "node src/cli.mjs",
+    "serve": "node src/server.mjs"
+  },
+  "dependencies": {
+    "@dagger.io/dagger": "^0.18.6"
+  }
+}

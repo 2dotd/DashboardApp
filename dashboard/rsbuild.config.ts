@@ -8,6 +8,11 @@ import { lifecycleProxyMiddleware } from './server/lifecycleProxy.mjs';
 
 export default defineConfig({
   plugins: [pluginReact(), pluginModuleFederation(mfConfig)],
+  resolve: {
+    alias: {
+      '@': './src',
+    },
+  },
   server: {
     port: 3001,
     headers: {

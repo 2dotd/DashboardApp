@@ -15,7 +15,7 @@ services:
       - lifecycle_data:/srv/lifecycle-data
     restart: unless-stopped
 
-  # Dashboard Host: giao diện + Registry API (SQLite3) + proxy sang Lifecycle Manager
+  # Dashboard Host: giao diện + Registry API (SQLite3) + host bundle artifact + proxy sang Lifecycle Manager
   dashboard:
     build:
       context: ./dashboard
@@ -35,30 +35,19 @@ services:
       - ./dashboard/public/remotes.json:/app/dist/remotes.json:ro
     restart: unless-stopped
 
-  # Agent App: build và push bundle (dist/) thẳng lên dashboard, không public port ra ngoài
-  agent-app:
-    build:
-      context: ./agent-app
-    container_name: agent-app-publisher
-    depends_on:
-      dashboard:
-        condition: service_healthy
-    environment:
-      REGISTRY_URL: http://dashboard
-    restart: "no"
-
-  # Quản lý chỉ đạo: build và push bundle (dist/) thẳng lên dashboard, không public port ra ngoài
-  chi-dao-app:
-    build:
-      context: ./chi-dao-app
-    container_name: chi-dao-app-publisher
-    depends_on:
-      dashboard:
-        condition: service_healthy
-    environment:
-      REGISTRY_URL: http://dashboard
-    restart: "no"
+  # Dagger Engine: build artifact với shared npm cache (/var/lib/dagger)
+  dagger-engine:
+    image: registry.dagger.io/engine:v0.18.19
+    container_name: dagger-engine
+    privileged: true
+    ports:
+      - "1234:1234"
+    command: ["--addr", "tcp://0.0.0.0:1234"]
+    volumes:
+      - dagger_cache:/var/lib/dagger
+    restart: unless-stopped
 
 volumes:
   remotes_store:
   lifecycle_data:
+  dagger_cache:

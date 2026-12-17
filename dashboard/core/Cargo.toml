@@ -1,0 +1,16 @@
+[package]
+name = "dashboard-core"
+version = "1.0.0"
+edition = "2021"
+description = "Rust + SQLite3 core for DashboardApp version & remote bundle management"
+
+[dependencies]
+axum = { version = "0.8", features = ["json"] }
+base64 = "0.22"
+rusqlite = { version = "0.32", features = ["bundled"] }
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+thiserror = "2.0"
+tokio = { version = "1.43", features = ["full"] }
+tower-http = { version = "0.6", features = ["cors", "fs"] }

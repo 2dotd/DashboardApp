@@ -1,12 +1,14 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useMutation, useQuery } from '@tanstack/react-query';
+import { Avatar } from '@astryxdesign/core/Avatar';
 import { Banner } from '@astryxdesign/core/Banner';
 import { Button } from '@astryxdesign/core/Button';
-import { Heading } from '@astryxdesign/core/Heading';
+import { DropdownMenu } from '@astryxdesign/core/DropdownMenu';
 import { Spinner } from '@astryxdesign/core/Spinner';
 import { HStack, VStack } from '@astryxdesign/core/Stack';
 import { StatusDot } from '@astryxdesign/core/StatusDot';
 import { Text } from '@astryxdesign/core/Text';
-import type { HostContext, RemoteAppConfig } from './types/remote';
+import type { HostContext, RemoteAppConfig } from '@/types/remote';
 import {
   fetchRegisteredRemotes,
   fetchStaticRemotes,
@@ -14,20 +16,32 @@ import {
   loadManualRemotes,
   mergeRemotes,
   syncRemotesWithRuntime,
-} from './services/remoteRegistry';
-import { LoginPage, type AuthUser } from './components/LoginPage';
-import { RemoteAppView } from './components/RemoteAppView';
-import { RemoteManager } from './components/RemoteManager';
+} from '@/services/remoteRegistry';
+import { ApiError } from '@/services/api';
+import { getMe, logout } from '@/services/authService';
+import { ArtifactAdminPage } from '@/components/ArtifactAdminPage';
+import { LoginPage, type AuthUser } from '@/components/LoginPage';
+import { ArtifactDetail } from '@/components/ArtifactDetail';
+import { ArtifactList } from '@/components/ArtifactList';
 import './App.css';
 
 const POLL_MS = 5000;
 const HOST_VERSION = '1.1.0';
 const AUTH_STORAGE_KEY = 'dashboard_auth_user_v1';
+const AUTH_TOKEN_KEY = 'dashboard_auth_token_v1';
 
 function loadAuthUser(): AuthUser | null {
   try {
     const raw = localStorage.getItem(AUTH_STORAGE_KEY);
     return raw ? (JSON.parse(raw) as AuthUser) : null;
+  } catch {
+    return null;
+  }
+}
+
+function loadAuthToken(): string | null {
+  try {
+    return localStorage.getItem(AUTH_TOKEN_KEY);
   } catch {
     return null;
   }
@@ -39,36 +53,79 @@ interface ToastItem {
   level: 'info' | 'success' | 'warning' | 'error';
 }
 
-function readActiveNameFromUrl(): string | null {
-  if (typeof window === 'undefined') return null;
-  const match = window.location.pathname.match(/^\/app\/([^/]+)\/?$/);
-  return match ? decodeURIComponent(match[1]) : null;
+function readRouteFromUrl(): {
+  view: 'home' | 'admin' | 'app' | 'preview';
+  appName: string | null;
+  previewArtifact: string | null;
+} {
+  if (typeof window === 'undefined') {
+    return { view: 'home', appName: null, previewArtifact: null };
+  }
+  const path = window.location.pathname;
+  if (path === '/admin' || path === '/admin/') {
+    return { view: 'admin', appName: null, previewArtifact: null };
+  }
+  const adminAppMatch = path.match(/^\/admin\/([^/]+)\/?$/);
+  if (adminAppMatch) {
+    return { view: 'admin', appName: decodeURIComponent(adminAppMatch[1]), previewArtifact: null };
+  }
+  const previewMatch = path.match(/^\/preview\/([^/]+)\/([^/]+)\/?$/);
+  if (previewMatch) {
+    return {
+      view: 'preview',
+      appName: decodeURIComponent(previewMatch[1]),
+      previewArtifact: decodeURIComponent(previewMatch[2]),
+    };
+  }
+  const match = path.match(/^\/app\/([^/]+)\/?$/);
+  if (match) {
+    return { view: 'app', appName: decodeURIComponent(match[1]), previewArtifact: null };
+  }
+  return { view: 'home', appName: null, previewArtifact: null };
 }
 
 export const App: React.FC = () => {
   const [user, setUser] = useState<AuthUser | null>(() => loadAuthUser());
-  const [registry, setRegistry] = useState<RemoteAppConfig[]>([]);
-  const [statics, setStatics] = useState<RemoteAppConfig[]>([]);
   const [manual] = useState<RemoteAppConfig[]>(() => loadManualRemotes());
   const [hidden] = useState<string[]>(() => loadHiddenNames());
-  const [registryError, setRegistryError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [activeName, setActiveName] = useState<string | null>(() => readActiveNameFromUrl());
+  const initialRoute = readRouteFromUrl();
+  const [view, setView] = useState<'home' | 'admin' | 'app' | 'preview'>(initialRoute.view);
+  const [activeName, setActiveName] = useState<string | null>(initialRoute.appName);
+  const [previewArtifact, setPreviewArtifact] = useState<string | null>(
+    initialRoute.previewArtifact,
+  );
   const [showLifecycle, setShowLifecycle] = useState(false);
   const [toasts, setToasts] = useState<ToastItem[]>([]);
   const knownStatus = useRef<Map<string, string>>(new Map());
   const initialized = useRef(false);
 
   const openRemote = useCallback((name: string | null) => {
+    setView(name ? 'app' : 'home');
     setActiveName(name);
+    setPreviewArtifact(null);
     const targetPath = name ? `/app/${encodeURIComponent(name)}` : '/';
     if (window.location.pathname !== targetPath) {
       window.history.pushState(null, '', targetPath);
     }
   }, []);
 
+  const openAdmin = useCallback((appName: string | null = null) => {
+    setView('admin');
+    setActiveName(appName);
+    setPreviewArtifact(null);
+    const targetPath = appName ? `/admin/${encodeURIComponent(appName)}` : '/admin';
+    if (window.location.pathname !== targetPath) {
+      window.history.pushState(null, '', targetPath);
+    }
+  }, []);
+
   useEffect(() => {
-    const onPopState = () => setActiveName(readActiveNameFromUrl());
+    const onPopState = () => {
+      const r = readRouteFromUrl();
+      setView(r.view);
+      setActiveName(r.appName);
+      setPreviewArtifact(r.previewArtifact);
+    };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
@@ -79,41 +136,40 @@ export const App: React.FC = () => {
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 4000);
   }, []);
 
+  const { data: statics = [] } = useQuery({
+    queryKey: ['static-artifacts'],
+    queryFn: fetchStaticRemotes,
+  });
+
+  const {
+    data: registry = [],
+    error: registryQueryError,
+    isLoading: loading,
+  } = useQuery({
+    queryKey: ['artifacts'],
+    queryFn: fetchRegisteredRemotes,
+    refetchInterval: POLL_MS,
+  });
+
+  const registryError = registryQueryError
+    ? registryQueryError instanceof Error
+      ? registryQueryError.message
+      : String(registryQueryError)
+    : null;
+
   useEffect(() => {
-    let alive = true;
-    fetchStaticRemotes().then((list) => alive && setStatics(list));
-
-    const tick = async () => {
-      try {
-        const list = await fetchRegisteredRemotes();
-        if (!alive) return;
-        setRegistry(list);
-        setRegistryError(null);
-
-        for (const r of list) {
-          const prev = knownStatus.current.get(r.name);
-          if (prev === undefined && initialized.current && r.status === 'online') {
-            notify(`App con "${r.label}" vừa tự đăng ký vào Dashboard`, 'success');
-          } else if (prev && prev !== r.status) {
-            notify(`"${r.label}" chuyển sang ${r.status}`, r.status === 'online' ? 'success' : 'warning');
-          }
-          knownStatus.current.set(r.name, r.status);
-        }
-        initialized.current = true;
-      } catch (err) {
-        if (alive) setRegistryError(err instanceof Error ? err.message : String(err));
-      } finally {
-        if (alive) setLoading(false);
+    if (loading) return;
+    for (const r of registry) {
+      const prev = knownStatus.current.get(r.name);
+      if (prev === undefined && initialized.current && r.status === 'online') {
+        notify(`App con "${r.label}" vừa tự đăng ký vào Dashboard`, 'success');
+      } else if (prev && prev !== r.status) {
+        notify(`"${r.label}" chuyển sang ${r.status}`, r.status === 'online' ? 'success' : 'warning');
       }
-    };
-
-    tick();
-    const timer = setInterval(tick, POLL_MS);
-    return () => {
-      alive = false;
-      clearInterval(timer);
-    };
-  }, [notify]);
+      knownStatus.current.set(r.name, r.status);
+    }
+    initialized.current = true;
+  }, [registry, loading, notify]);
 
   const remotes = useMemo(
     () => mergeRemotes(registry, manual, statics, hidden),
@@ -125,17 +181,66 @@ export const App: React.FC = () => {
   }, [remotes]);
 
   const enabledRemotes = remotes.filter((r) => r.enabled);
-  const activeRemote = enabledRemotes.find((r) => r.name === activeName) ?? null;
+  const activeRemote = useMemo<RemoteAppConfig | null>(() => {
+    if (view === 'preview' && activeName && previewArtifact) {
+      const base = remotes.find((r) => r.name === activeName);
+      const origin = typeof window !== 'undefined' ? window.location.origin : '';
+      return {
+        id: `preview:${activeName}:${previewArtifact}`,
+        name: activeName,
+        label: base?.label ?? activeName,
+        exposedModule: base?.exposedModule ?? './App',
+        entry: `${origin}/artifacts/${encodeURIComponent(activeName)}/versions/${encodeURIComponent(previewArtifact)}/mf-manifest.json`,
+        version: previewArtifact,
+        enabled: true,
+        source: 'registry',
+        status: 'online',
+      };
+    }
+    if (view === 'app') {
+      return enabledRemotes.find((r) => r.name === activeName) ?? null;
+    }
+    return null;
+  }, [view, activeName, previewArtifact, remotes, enabledRemotes]);
 
-  const handleLogin = useCallback((loggedUser: AuthUser) => {
+  const handleLogin = useCallback((loggedUser: AuthUser, token: string) => {
     setUser(loggedUser);
     localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(loggedUser));
+    localStorage.setItem(AUTH_TOKEN_KEY, token);
   }, []);
 
+  const logoutMutation = useMutation({
+    mutationFn: logout,
+  });
+
   const handleLogout = useCallback(() => {
+    if (loadAuthToken()) {
+      logoutMutation.mutate();
+    }
     setUser(null);
     localStorage.removeItem(AUTH_STORAGE_KEY);
-  }, []);
+    localStorage.removeItem(AUTH_TOKEN_KEY);
+  }, [logoutMutation]);
+
+  const authToken = loadAuthToken();
+  const { data: meData, error: meError } = useQuery({
+    queryKey: ['auth-me', authToken],
+    queryFn: getMe,
+    enabled: Boolean(authToken),
+  });
+
+  useEffect(() => {
+    if (meData?.user) {
+      setUser(meData.user);
+      localStorage.setItem(AUTH_STORAGE_KEY, JSON.stringify(meData.user));
+    }
+  }, [meData]);
+
+  useEffect(() => {
+    if (meError instanceof ApiError && meError.status === 401) {
+      handleLogout();
+    }
+  }, [meError, handleLogout]);
 
   const hostContext = useMemo<HostContext | null>(() => {
     if (!activeRemote || !user) return null;
@@ -178,7 +283,7 @@ export const App: React.FC = () => {
                 openRemote(null);
               }}
             />
-            {!activeRemote && (
+            {!activeRemote && view === 'home' && (
               <Button
                 variant={showLifecycle ? 'primary' : 'secondary'}
                 size="sm"
@@ -186,12 +291,12 @@ export const App: React.FC = () => {
                 onClick={() => setShowLifecycle((v) => !v)}
               />
             )}
-            {activeRemote && (
+            {(activeRemote || view === 'admin') && (
               <Button
                 variant="secondary"
                 size="sm"
                 label="← Quay lại"
-                onClick={() => openRemote(null)}
+                onClick={() => (view === 'preview' && activeName ? openAdmin(activeName) : openRemote(null))}
               />
             )}
           </HStack>
@@ -205,21 +310,89 @@ export const App: React.FC = () => {
                 </Text>
               </HStack>
             )}
-            <Text type="supporting" color="secondary">
-              {user.name} ({user.role})
-            </Text>
-            <Button variant="ghost" size="sm" label="Đăng xuất" onClick={handleLogout} />
+            <DropdownMenu
+              alignment="end"
+              renderTrigger={(triggerProps) => (
+                <button
+                  type="button"
+                  {...triggerProps}
+                  style={{
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    border: 'none',
+                    background: 'transparent',
+                    cursor: 'pointer',
+                    padding: '4px 8px',
+                    borderRadius: 8,
+                  }}
+                >
+                  <Avatar
+                    name={user.name}
+                    src={user.avatar_url || undefined}
+                    size="sm"
+                    shape="circle"
+                    tooltip={false}
+                  />
+                  <VStack gap={0} align="start">
+                    <Text weight="semibold" size="sm">
+                      {user.name}
+                    </Text>
+                    <Text type="supporting" color="secondary">
+                      {user.email} · {user.role}
+                    </Text>
+                  </VStack>
+                </button>
+              )}
+              items={[
+                {
+                  label: 'Chuyển sang Admin',
+                  onClick: () => openAdmin(null),
+                },
+                { type: 'divider' },
+                {
+                  label: 'Đăng xuất',
+                  variant: 'destructive',
+                  onClick: handleLogout,
+                },
+              ]}
+            />
           </HStack>
         </HStack>
       </header>
 
       <main className="host-main">
-        {loading && remotes.length === 0 ? (
+        {view === 'admin' ? (
+          <ArtifactAdminPage
+            selectedAppName={activeName}
+            user={{ id: user.id, name: user.name, role: user.role }}
+            onSelectAdminApp={(name) => openAdmin(name)}
+            onOpenApp={openRemote}
+            onNotify={notify}
+          />
+        ) : loading && remotes.length === 0 ? (
           <VStack hAlign="center" vAlign="center" minHeight={300}>
             <Spinner size="lg" label="Đang kết nối registry..." />
           </VStack>
         ) : activeRemote && hostContext ? (
-          <RemoteAppView remote={activeRemote} host={hostContext} />
+          <VStack gap={3}>
+            {view === 'preview' && previewArtifact && (
+              <Banner
+                status="info"
+                title={`Chế độ Preview: ${activeRemote.label} (${previewArtifact})`}
+                description="Bạn đang trải nghiệm artifact này mà chưa thay đổi artifact đang chạy chính thức."
+                endContent={
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    label="← Quay lại Admin"
+                    onClick={() => openAdmin(activeRemote.name)}
+                  />
+                }
+              />
+            )}
+            <ArtifactDetail artifact={activeRemote} host={hostContext} />
+          </VStack>
         ) : showLifecycle ? (
           <iframe
             src="/lifecycle/"
@@ -227,9 +400,8 @@ export const App: React.FC = () => {
             style={{ width: '100%', height: 'calc(100vh - 110px)', border: 'none', borderRadius: 10 }}
           />
         ) : (
-          <VStack gap={4} maxWidth={1120} width="100%" className="manager-center">
-            <Heading level={3}>Ứng dụng</Heading>
-            <RemoteManager
+          <VStack gap={4} width="100%">
+            <ArtifactList
               remotes={remotes}
               registryError={registryError}
               onSelectRemote={openRemote}

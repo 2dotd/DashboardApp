@@ -4,7 +4,8 @@ import type {
   RegistryResponse,
   RemoteAppConfig,
   RemotesManifestFile,
-} from '../types/remote';
+} from '@/types/remote';
+import { api } from '@/services/api';
 
 const MANUAL_KEY = 'dashboard_host_manual_remotes_v2';
 const HIDDEN_KEY = 'dashboard_host_hidden_remotes_v2';
@@ -17,10 +18,8 @@ export function buildRemoteModuleId(name: string, exposedModule: string): string
 // Nguồn 1: Registry API — app con tự đăng ký khi khởi động
 // ---------------------------------------------------------------------------
 export async function fetchRegisteredRemotes(): Promise<RemoteAppConfig[]> {
-  const res = await fetch('/api/remotes', { cache: 'no-store' });
-  if (!res.ok) throw new Error(`Registry HTTP ${res.status}`);
-  const data = (await res.json()) as RegistryResponse;
-  return (data.remotes ?? []).map((r) => ({
+  const data = await api.get<RegistryResponse>('/api/artifacts', { cache: 'no-store' });
+  return (data.artifacts ?? data.remotes ?? []).map((r) => ({
     ...r,
     id: `registry:${r.name}`,
     enabled: true,
@@ -33,9 +32,7 @@ export async function fetchRegisteredRemotes(): Promise<RemoteAppConfig[]> {
 // ---------------------------------------------------------------------------
 export async function fetchStaticRemotes(): Promise<RemoteAppConfig[]> {
   try {
-    const res = await fetch('/remotes.json', { cache: 'no-store' });
-    if (!res.ok) return [];
-    const data = (await res.json()) as RemotesManifestFile;
+    const data = await api.get<RemotesManifestFile>('/remotes.json', { cache: 'no-store' });
     return (data.remotes ?? [])
       .filter((r) => r.name && r.entry)
       .map((r) => ({
@@ -119,6 +116,10 @@ export function syncRemotesWithRuntime(remotes: RemoteAppConfig[]): void {
 export async function fetchRemoteComponent<P extends object>(
   remote: RemoteAppConfig,
 ): Promise<{ default: React.ComponentType<P> }> {
+  // Đảm bảo remote đã được registerRemotes() trước khi loadRemote()
+  // (tránh lỗi #RUNTIME-004 khi React.lazy chạy trước useEffect).
+  syncRemotesWithRuntime([remote]);
+
   const moduleId = buildRemoteModuleId(remote.name, remote.exposedModule || './App');
   const mod = await loadRemote<{ default?: React.ComponentType<P> } | React.ComponentType<P>>(moduleId);
 
