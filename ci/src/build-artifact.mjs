@@ -44,6 +44,11 @@ export async function buildAndPublishWithDagger({
           '-c',
           'if [ -f package-lock.json ]; then npm ci --prefer-offline --no-audit --no-fund; else npm install --prefer-offline --no-audit --no-fund; fi',
         ])
+        .withExec([
+          'sh',
+          '-c',
+          'if npm run | grep -q "typecheck"; then npm run typecheck; fi',
+        ])
         .withExec(['npm', 'run', 'build']);
 
       await built.directory('/app/dist').export(path.join(resolvedAppDir, 'dist'));
