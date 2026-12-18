@@ -60,6 +60,22 @@ function pickCardVariant(color: string | undefined, index: number): CardVariant 
   return CARD_VARIANTS[index % CARD_VARIANTS.length];
 }
 
+function readPreviewQuery(): string | null {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get('preview');
+}
+
+function writePreviewQuery(version: string | null): void {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (version) {
+    url.searchParams.set('preview', version);
+  } else {
+    url.searchParams.delete('preview');
+  }
+  window.history.replaceState(null, '', url.pathname + url.search + url.hash);
+}
+
 export const ArtifactAdminPage: React.FC<ArtifactAdminPageProps> = ({
   selectedAppName,
   user,
@@ -72,10 +88,15 @@ export const ArtifactAdminPage: React.FC<ArtifactAdminPageProps> = ({
   const queryClient = useQueryClient();
   const [section, setSection] = useState<AdminSection>('artifacts');
   const [accessTargetUserId, setAccessTargetUserId] = useState<string | undefined>(undefined);
-  const [previewArtifact, setPreviewArtifact] = useState<string | null>(null);
+  const [previewArtifact, setPreviewArtifact] = useState<string | null>(() => readPreviewQuery());
+  const prevAppNameRef = React.useRef<string | null>(selectedAppName);
 
   useEffect(() => {
-    setPreviewArtifact(null);
+    if (prevAppNameRef.current !== selectedAppName) {
+      prevAppNameRef.current = selectedAppName;
+      setPreviewArtifact(null);
+      writePreviewQuery(null);
+    }
     if (selectedAppName) {
       setSection('artifacts');
     }
@@ -120,8 +141,11 @@ export const ArtifactAdminPage: React.FC<ArtifactAdminPageProps> = ({
 
   useEffect(() => {
     if (selectedApp && !previewArtifact) {
+      const fromQuery = readPreviewQuery();
+      const validFromQuery =
+        fromQuery && selectedApp.versions.some((v) => v.version === fromQuery) ? fromQuery : null;
       const initialArtifact =
-        selectedApp.active_version || selectedApp.versions[0]?.version || null;
+        validFromQuery || selectedApp.active_version || selectedApp.versions[0]?.version || null;
       if (initialArtifact) setPreviewArtifact(initialArtifact);
     }
   }, [selectedApp, previewArtifact]);
@@ -129,6 +153,7 @@ export const ArtifactAdminPage: React.FC<ArtifactAdminPageProps> = ({
   const activateMutation = useMutation({
     mutationFn: activateArtifactVersion,
     onSuccess: async (_data, { appName, artifact }) => {
+      writePreviewQuery(null);
       onNotify(`Đã chuyển ${appName} sang chạy ${artifact}`, 'success');
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: ['admin-overview'] }),
@@ -146,6 +171,7 @@ export const ArtifactAdminPage: React.FC<ArtifactAdminPageProps> = ({
   const deleteMutation = useMutation({
     mutationFn: deleteArtifactVersion,
     onSuccess: async (_data, { appName, artifact }) => {
+      writePreviewQuery(null);
       setPreviewArtifact(selectedApp?.active_version ?? null);
       onNotify(`Đã xoá ${appName}@${artifact}`, 'info');
       await Promise.all([
@@ -429,7 +455,10 @@ export const ArtifactAdminPage: React.FC<ArtifactAdminPageProps> = ({
                   options={artifactOptions}
                   value={previewArtifact ?? selectedApp.active_version}
                   onChange={(val) => {
-                    if (val) setPreviewArtifact(val);
+                    if (val) {
+                      writePreviewQuery(val);
+                      setPreviewArtifact(val);
+                    }
                   }}
                 />
                 {previewArtifact && !isPreviewingActive && (

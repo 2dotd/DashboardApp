@@ -98,6 +98,7 @@ export function mergeRemotes(
 // Đồng bộ với Module Federation runtime
 // ---------------------------------------------------------------------------
 const runtimeEntries = new Map<string, string>();
+const loadedEntries = new Map<string, string>();
 
 /**
  * Chỉ gọi `registerRemotes` cho remote mới hoặc đổi entry, để không làm mất
@@ -116,9 +117,19 @@ export function syncRemotesWithRuntime(remotes: RemoteAppConfig[]): void {
 export async function fetchRemoteComponent<P extends object>(
   remote: RemoteAppConfig,
 ): Promise<{ default: React.ComponentType<P> }> {
+  // Nếu tab hiện tại đã từng load một version khác của cùng remote,
+  // webpackChunk/container cũ trên window sẽ xung đột module ID với bản mới
+  // (gây lỗi kiểu "(0 , nK.GL) is not a function"). Reload trang để nạp sạch.
+  const previousEntry = loadedEntries.get(remote.name);
+  if (previousEntry && previousEntry !== remote.entry) {
+    window.location.reload();
+    return new Promise(() => {});
+  }
+
   // Đảm bảo remote đã được registerRemotes() trước khi loadRemote()
   // (tránh lỗi #RUNTIME-004 khi React.lazy chạy trước useEffect).
   syncRemotesWithRuntime([remote]);
+  loadedEntries.set(remote.name, remote.entry);
 
   const moduleId = buildRemoteModuleId(remote.name, remote.exposedModule || './App');
   const mod = await loadRemote<{ default?: React.ComponentType<P> } | React.ComponentType<P>>(moduleId);

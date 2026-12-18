@@ -5,7 +5,6 @@ import { Button } from '@astryxdesign/core/Button';
 import { Card } from '@astryxdesign/core/Card';
 import { Heading } from '@astryxdesign/core/Heading';
 import { VStack } from '@astryxdesign/core/Stack';
-import { Text } from '@astryxdesign/core/Text';
 import { TextInput } from '@astryxdesign/core/TextInput';
 import { login } from '@/services/authService';
 import type { AuthUser } from '@/types/auth';
@@ -46,23 +45,14 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
     loginMutation.mutate({ email: trimmedEmail, password });
   };
 
-  const fillDemo = () => {
-    setEmail('admin@dashboard.vn');
-    setPassword('123456');
-    setError(null);
-  };
-
   return (
     <VStack minHeight="100vh" hAlign="center" vAlign="center" padding={4} className="host-page">
       <VStack maxWidth={420} width="100%" gap={4}>
         <Card padding={6} elevation="med">
           <form onSubmit={handleSubmit}>
             <VStack gap={4}>
-              <VStack gap={1}>
-                <Heading level={2}>Đăng nhập</Heading>
-                <Text type="supporting" color="secondary">
-                  DashboardApp · Module Federation Host
-                </Text>
+              <VStack hAlign="center">
+                <Heading level={2}>Artifact Builder</Heading>
               </VStack>
 
               {error && (
@@ -94,21 +84,12 @@ export const LoginPage: React.FC<LoginPageProps> = ({ onLogin }) => {
                 isRequired
               />
 
-              <VStack gap={2}>
-                <Button
-                  type="submit"
-                  variant="primary"
-                  label="Đăng nhập vào Dashboard"
-                  isLoading={loginMutation.isPending}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  label="Điền tài khoản demo (admin)"
-                  onClick={fillDemo}
-                />
-              </VStack>
+              <Button
+                type="submit"
+                variant="primary"
+                label="Đăng nhập"
+                isLoading={loginMutation.isPending}
+              />
             </VStack>
           </form>
         </Card>
