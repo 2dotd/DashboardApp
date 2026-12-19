@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 import path from 'node:path';
-import { publishArtifact } from '../services/publish-artifact.mjs';
+import { artifactService } from '../modules/artifact/artifact.service.mjs';
 
 const appDir = path.resolve(process.argv[2] ?? '.');
-const dashboardUrl = process.env.REGISTRY_URL ?? process.env.DASHBOARD_URL;
 
-publishArtifact({ appDir, dashboardUrl })
+artifactService
+  .publishArtifact({ appDir })
   .then((res) => {
     console.log(`[publish] OK: ${res.entry ?? 'published'} (${res.files ?? 0} files)`);
   })

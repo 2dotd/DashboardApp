@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { connect } from '@dagger.io/dagger';
-import { publishArtifact } from '../../mcp/src/services/publish-artifact.mjs';
+import { artifactService } from '../../mcp/src/modules/artifact/artifact.service.mjs';
 
 const WORKSPACE_ROOT = path.resolve(import.meta.dirname, '..', '..');
 const DEFAULT_RUNNER_HOST = 'tcp://localhost:1234';
@@ -58,7 +58,7 @@ export async function buildAndPublishWithDagger({
 
   let publishResult = null;
   if (publish) {
-    publishResult = await publishArtifact({
+    publishResult = await artifactService.publishArtifact({
       appDir: resolvedAppDir,
       dashboardUrl,
     });

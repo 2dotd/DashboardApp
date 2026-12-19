@@ -1,14 +1,25 @@
 #!/usr/bin/env node
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
-import { registerAllTools } from './tools/index.mjs';
+import { env } from './config/env.mjs';
+import { createMcpServer } from './mcp/server.mjs';
+import { startHttpTransport } from './mcp/transports/http.mjs';
+import { startStdioTransport } from './mcp/transports/stdio.mjs';
+import { logger } from './shared/logger/logger.mjs';
 
-const server = new McpServer({
-  name: 'dashboard-app-mcp',
-  version: '1.0.0',
+const useHttp = process.argv.includes('--http') || env.mcpTransport === 'http';
+
+async function main() {
+  if (useHttp) {
+    await startHttpTransport(() => createMcpServer(), env.mcpHttpPort);
+    return;
+  }
+
+  const server = createMcpServer();
+  await startStdioTransport(server);
+}
+
+main().catch((err) => {
+  logger.error('Failed to start MCP server', {
+    error: err instanceof Error ? err.message : String(err),
+  });
+  process.exit(1);
 });
-
-registerAllTools(server);
-
-const transport = new StdioServerTransport();
-await server.connect(transport);
