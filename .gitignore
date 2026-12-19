@@ -92,3 +92,6 @@ desktop.ini
 # ------------------------------------------------------ Docker (local override)
 # docker-compose.override.yml chứa cấu hình riêng từng máy -> không commit
 docker-compose.override.yml
+
+# ------------------------------------------------------------------- Agent tooling state
+.claude-flow/
