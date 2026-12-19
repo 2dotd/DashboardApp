@@ -3,9 +3,9 @@ import { z } from 'zod';
 export function registerArtifactPrompts(server) {
   server.prompt(
     'scaffold_artifact_guide',
-    'Hướng dẫn tạo mới và publish một Module Federation artifact app trong DashboardApp.',
+    'Step-by-step guide to create and publish a new Module Federation artifact app in DashboardApp.',
     {
-      appName: z.string().describe('Tên thư mục app con mới (vd: job-list-app)'),
+      appName: z.string().describe('Directory name for the new artifact app (e.g., job-list-app)'),
     },
     ({ appName }) => ({
       messages: [
@@ -14,12 +14,12 @@ export function registerArtifactPrompts(server) {
           content: {
             type: 'text',
             text: [
-              `Hãy tạo mới Module Federation artifact app '${appName}' từ template 'artifact-example/':`,
-              '1. Copy artifact-example/ (bỏ node_modules/ và dist/) sang ' + appName + '/.',
-              '2. Cập nhật remote.meta.json (name khớp ^[A-Za-z_][A-Za-z0-9_]*$).',
-              '3. Lưu toàn bộ dữ liệu qua SQLite3 (sql.js) trong src/db/sqliteClient.ts.',
-              '4. Xây dựng UI bằng @astryxdesign/core.',
-              `5. Gọi tool dagger_build với { "appDir": "${appName}" } để build & publish lên Dashboard.`,
+              `Create a new Module Federation artifact app '${appName}' from the 'artifact-example/' template:`,
+              `1. Copy artifact-example/ (excluding node_modules/ and dist/) to ${appName}/.`,
+              '2. Update remote.meta.json (name must match ^[A-Za-z_][A-Za-z0-9_]*$).',
+              '3. Persist all data via SQLite3 (sql.js) in src/db/sqliteClient.ts.',
+              '4. Build the UI using @astryxdesign/core.',
+              `5. Call the dagger_build tool with { "appDir": "${appName}" } to build and publish to the Dashboard.`,
             ].join('\n'),
           },
         },

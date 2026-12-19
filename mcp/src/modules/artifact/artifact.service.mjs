@@ -21,15 +21,15 @@ export function createArtifactService(repo = artifactRepository) {
       };
     },
 
-    async listRemotes() {
+    async listArtifacts() {
       return repo.listArtifacts();
     },
 
-    async registerRemote(payload) {
+    async registerArtifact(payload) {
       return repo.registerArtifact(payload);
     },
 
-    async unregisterRemote({ name }) {
+    async unregisterArtifact({ name }) {
       return repo.deleteArtifact(name);
     },
 

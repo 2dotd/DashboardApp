@@ -5,7 +5,7 @@ export function registerDashboardResources(server, service = artifactService) {
     'dashboard_remotes',
     'dashboard://remotes',
     {
-      description: 'Danh sách các Module Federation artifact đang đăng ký trên Dashboard.',
+      description: 'List of Module Federation artifacts currently registered on the Dashboard.',
       mimeType: 'application/json',
     },
     async (uri) => {

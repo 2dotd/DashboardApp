@@ -6,7 +6,7 @@ import { buildAndPublishWithDagger } from '../../../../ci/src/build-artifact.mjs
 
 export function createScaffoldService({ daggerBuilder = buildAndPublishWithDagger } = {}) {
   return {
-    async scaffoldRemoteConfig({ appDir, name, label, exposedModule, owner, icon, color }) {
+    async scaffoldArtifactConfig({ appDir, name, label, exposedModule, owner, icon, color }) {
       const resolvedDir = resolveWorkspaceDir(appDir);
       await fs.mkdir(resolvedDir, { recursive: true });
 

@@ -1,20 +1,32 @@
 import { z } from 'zod';
-import { REMOTE_NAME_REGEX } from '../artifact/artifact.schema.mjs';
+import { ARTIFACT_NAME_REGEX } from '../artifact/artifact.schema.mjs';
 
-export const scaffoldRemoteConfigSchema = {
-  appDir: z.string().describe('Thư mục app con mới (tương đối theo workspace hoặc tuyệt đối)'),
+export const scaffoldArtifactConfigSchema = {
+  appDir: z
+    .string()
+    .describe('Target directory for the new artifact app (relative to workspace or absolute)'),
   name: z
     .string()
-    .regex(REMOTE_NAME_REGEX)
-    .describe('Tên Module Federation remote (vd: remote_orders)'),
-  label: z.string().describe('Tên hiển thị trên Dashboard'),
-  exposedModule: z.string().optional().default('./App'),
-  owner: z.string().optional().default(''),
-  icon: z.string().optional().default('🧩'),
-  color: z.string().optional().default('#2563eb'),
+    .regex(ARTIFACT_NAME_REGEX)
+    .describe('Module Federation artifact name (e.g., remote_orders)'),
+  label: z.string().describe('Display name shown on the Dashboard'),
+  exposedModule: z
+    .string()
+    .optional()
+    .default('./App')
+    .describe('Exposed module path (default: ./App)'),
+  owner: z.string().optional().default('').describe('Owning team or author'),
+  icon: z.string().optional().default('🧩').describe('Emoji or icon for the Dashboard card'),
+  color: z.string().optional().default('#2563eb').describe('Hex accent color for the card'),
 };
 
 export const daggerBuildSchema = {
-  appDir: z.string().describe('Thư mục app con (vd: agent-app, chi-dao-app)'),
-  publish: z.boolean().optional().default(true).describe('Tự động publish sau khi build'),
+  appDir: z
+    .string()
+    .describe('Path to the artifact app directory (e.g., agent-app, chi-dao-app)'),
+  publish: z
+    .boolean()
+    .optional()
+    .default(true)
+    .describe('Automatically publish the built bundle to Dashboard after building'),
 };
