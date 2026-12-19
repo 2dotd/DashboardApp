@@ -53,7 +53,6 @@ fn sanitize_rel_path(raw: &str) -> Result<PathBuf, DomainError> {
     Ok(p.to_path_buf())
 }
 
-/// Command Pattern + Facade cho toàn bộ thao tác quản lý version và bundle.
 pub struct VersionService {
     repo: Arc<dyn VersionRepository>,
     strategy: Arc<dyn VersionNumberingStrategy>,
@@ -77,7 +76,6 @@ impl VersionService {
         format!("/artifacts/{app_name}/versions/{version}/mf-manifest.json")
     }
 
-    /// Command 1: Publish build mới -> tự sinh version -> lưu bundle vào disk -> ghi SQLite & Activate.
     pub fn publish_build(&self, input: PublishBuildInput) -> Result<(AppRecord, AppVersion), DomainError> {
         let name = input.name.trim().to_string();
         if !is_valid_app_name(&name) {
@@ -175,14 +173,12 @@ impl VersionService {
         Ok((app, ver))
     }
 
-    /// Command 2: Chọn version để chạy làm bản hiện tại của app.
     pub fn activate_version(&self, app_name: &str, version: &str) -> Result<AppWithVersions, DomainError> {
         let now = now_ms();
         self.repo.activate_version(app_name, version, now)?;
         self.get_app_with_versions(app_name, "")
     }
 
-    /// Command 3: Xoá 1 version (không xoá được bản đang active) + xoá bundle trên disk.
     pub fn delete_version(&self, app_name: &str, version: &str) -> Result<(), DomainError> {
         let removed = self.repo.delete_version(app_name, version)?;
         let dir = Path::new(&removed.bundle_path);
@@ -192,7 +188,6 @@ impl VersionService {
         Ok(())
     }
 
-    /// Xoá toàn bộ app + toàn bộ các version của app.
     pub fn delete_app(&self, app_name: &str) -> Result<bool, DomainError> {
         let ok = self.repo.delete_app(app_name)?;
         let app_dir = self.remotes_dir.join(app_name);

@@ -4,7 +4,7 @@ use rusqlite::{params, OptionalExtension};
 
 use crate::domain::repository::VersionRepository;
 use crate::domain::version::{AppRecord, AppVersion, DomainError, VersionState};
-use crate::infrastructure::sqlite_db::{open_sqlite_connection, SharedSqliteConn};
+use crate::infrastructure::sqlite::sqlite_db::{open_sqlite_connection, SharedSqliteConn};
 
 pub struct SqliteVersionRepository {
     conn: SharedSqliteConn,

@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex};
 
 use api::routes::{build_router, AppState};
 use domain::strategy::AutoIncrementStrategy;
-use infrastructure::sqlite_access_policy_repo::SqliteAccessPolicyRepository;
-use infrastructure::sqlite_auth_repo::SqliteAuthRepository;
-use infrastructure::sqlite_db::open_sqlite_connection;
-use infrastructure::sqlite_version_repo::SqliteVersionRepository;
+use infrastructure::sqlite::sqlite_access_policy_repo::SqliteAccessPolicyRepository;
+use infrastructure::sqlite::sqlite_auth_repo::SqliteAuthRepository;
+use infrastructure::sqlite::sqlite_db::open_sqlite_connection;
+use infrastructure::sqlite::sqlite_version_repo::SqliteVersionRepository;
 use service::access_control_service::AccessControlService;
 use service::commands::VersionService;
 
@@ -118,11 +118,9 @@ mod tests {
         assert_eq!(v2.version, "v2");
         assert_eq!(v2.state, VersionState::Active);
 
-        // Cannot delete active v2
         let err = service.delete_version("remote_demo", "v2").unwrap_err();
         assert!(matches!(err, DomainError::CannotDeleteActiveVersion(_)));
 
-        // Activate v1, then v2 becomes archived and can be deleted
         let after = service.activate_version("remote_demo", "v1").unwrap();
         assert_eq!(after.app.active_version, "v1");
         service.delete_version("remote_demo", "v2").unwrap();
@@ -139,7 +137,6 @@ mod tests {
         use domain::access_control::{AccessType, ArtifactAccessPolicy};
         use service::access_control_service::UpsertAccessPolicyInput;
 
-        // 1. Domain matrix tests (ALLOW/BLOCK)
         let allow_empty = ArtifactAccessPolicy::new(AccessType::Allow, vec![]).unwrap();
         assert!(!allow_empty.can_access("remote_a"));
 
@@ -164,14 +161,12 @@ mod tests {
         assert!(!block_some.can_access("remote_b"));
         assert!(block_some.can_access("remote_c"));
 
-        // Duplicate artifact_ids must fail validation
         let dup = ArtifactAccessPolicy::new(
             AccessType::Allow,
             vec!["remote_a".to_string(), "remote_a".to_string()],
         );
         assert!(matches!(dup, Err(DomainError::InvalidPayload(_))));
 
-        // 2. Integration with SQLite + AccessControlService
         let tmp = std::env::temp_dir().join(format!("acl-test-{}", service::commands::now_ms()));
         let db_conn = open_sqlite_connection(&tmp.join("registry.db")).unwrap();
         let version_repo = Arc::new(SqliteVersionRepository::new(db_conn.clone()));
@@ -179,12 +174,10 @@ mod tests {
         let version_service = VersionService::new(version_repo, Arc::new(AutoIncrementStrategy), tmp.clone());
         let access_service = AccessControlService::new(policy_repo);
 
-        // Publish 3 artifacts
         version_service.publish_build(sample_publish("remote_1")).unwrap();
         version_service.publish_build(sample_publish("remote_2")).unwrap();
         version_service.publish_build(sample_publish("remote_3")).unwrap();
 
-        // Upsert ALLOW [remote_1, remote_2] for u-002 + editor
         let saved = access_service
             .upsert_policy(UpsertAccessPolicyInput {
                 user_id: "u-002".to_string(),
@@ -197,10 +190,8 @@ mod tests {
         assert!(access_service.can_access("u-002", Some("editor"), "remote_1").unwrap());
         assert!(!access_service.can_access("u-002", Some("editor"), "remote_3").unwrap());
 
-        // No policy for u-002 + viewer -> Default Deny
         assert!(!access_service.can_access("u-002", Some("viewer"), "remote_1").unwrap());
 
-        // Invalid access_type -> error
         let bad_type = access_service.upsert_policy(UpsertAccessPolicyInput {
             user_id: "u-002".to_string(),
             role_id: "editor".to_string(),
@@ -209,7 +200,6 @@ mod tests {
         });
         assert!(matches!(bad_type, Err(DomainError::InvalidPayload(_))));
 
-        // Non-existent artifact -> AppNotFound
         let missing_artifact = access_service.upsert_policy(UpsertAccessPolicyInput {
             user_id: "u-002".to_string(),
             role_id: "editor".to_string(),
@@ -218,7 +208,6 @@ mod tests {
         });
         assert!(matches!(missing_artifact, Err(DomainError::AppNotFound(_))));
 
-        // Delete policy -> Default Deny
         assert!(access_service.delete_policy("u-002", "editor").unwrap());
         assert!(!access_service.can_access("u-002", Some("editor"), "remote_1").unwrap());
 

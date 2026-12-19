@@ -20,7 +20,6 @@ pub struct CheckAccessQuery {
     pub artifact_id: String,
 }
 
-/// GET /api/access-policies?user_id=...
 async fn list_access_policies(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -38,7 +37,6 @@ async fn list_access_policies(
     }
 }
 
-/// PUT /api/access-policies (và POST /api/access-policies)
 async fn upsert_access_policy(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -53,7 +51,6 @@ async fn upsert_access_policy(
     }
 }
 
-/// GET /api/access-policies/check?user_id=...&role_id=...&artifact_id=...
 async fn check_access_policy(
     State(state): State<AppState>,
     Query(query): Query<CheckAccessQuery>,
@@ -75,7 +72,6 @@ async fn check_access_policy(
     }
 }
 
-/// DELETE /api/access-policies/{user_id}/{role_id}
 async fn delete_access_policy(
     State(state): State<AppState>,
     headers: HeaderMap,

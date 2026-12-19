@@ -18,7 +18,6 @@ fn bearer_token(headers: &HeaderMap) -> Option<String> {
     raw.strip_prefix("Bearer ").map(|s| s.trim().to_string())
 }
 
-/// POST /api/auth/login
 async fn auth_login(State(state): State<AppState>, Json(input): Json<LoginInput>) -> Response {
     match state.auth_repo.authenticate(&input.email, &input.password) {
         Ok((token, user)) => Json(serde_json::json!({
@@ -35,7 +34,6 @@ async fn auth_login(State(state): State<AppState>, Json(input): Json<LoginInput>
     }
 }
 
-/// GET /api/auth/me
 async fn auth_me(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let Some(token) = bearer_token(&headers) else {
         return (
@@ -55,7 +53,6 @@ async fn auth_me(State(state): State<AppState>, headers: HeaderMap) -> Response 
     }
 }
 
-/// POST /api/auth/logout
 async fn auth_logout(State(state): State<AppState>, headers: HeaderMap) -> Response {
     if let Some(token) = bearer_token(&headers) {
         let _ = state.auth_repo.delete_session(&token);

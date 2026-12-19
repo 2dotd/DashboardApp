@@ -17,7 +17,6 @@ pub enum DomainError {
     Storage(String),
 }
 
-/// State Pattern: vòng đời của một version build.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "lowercase")]
 pub enum VersionState {

@@ -57,8 +57,6 @@ impl AccessControlService {
         self.repo.delete_policy(user_id, role_id)
     }
 
-    /// Kiểm tra quyền truy cập Artifact cho User (theo Role cụ thể hoặc toàn bộ Role của User).
-    /// Mặc định Default Deny nếu không có policy nào.
     pub fn can_access(
         &self,
         user_id: &str,

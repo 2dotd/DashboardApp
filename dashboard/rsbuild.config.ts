@@ -2,8 +2,8 @@ import { defineConfig } from '@rsbuild/core';
 import { pluginReact } from '@rsbuild/plugin-react';
 import { pluginModuleFederation } from '@module-federation/rsbuild-plugin';
 import mfConfig from './module-federation.config';
-import { registryMiddleware } from './server/registryCore.mjs';
-import { remotesStaticMiddleware } from './server/remotesStore.mjs';
+
+const coreTarget = 'http://127.0.0.1:8080';
 
 export default defineConfig({
   plugins: [pluginReact(), pluginModuleFederation(mfConfig)],
@@ -17,16 +17,10 @@ export default defineConfig({
     headers: {
       'Access-Control-Allow-Origin': '*',
     },
-  },
-  dev: {
-    // Registry API chạy chung với dev server -> app con có thể tự đăng ký khi `npm run dev`
-    setupMiddlewares: [
-      (middlewares) => {
-        // /remotes/<name>/* : bundle app con đã publish (cùng origin với Host)
-        middlewares.unshift(remotesStaticMiddleware);
-        middlewares.unshift(registryMiddleware);
-      },
-    ],
+    proxy: {
+      '/api': coreTarget,
+      '/artifacts': coreTarget,
+    },
   },
   html: {
     title: 'DashboardApp — Module Federation Host',

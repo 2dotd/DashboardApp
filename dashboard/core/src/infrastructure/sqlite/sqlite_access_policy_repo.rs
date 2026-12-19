@@ -3,7 +3,7 @@ use rusqlite::{params, OptionalExtension};
 use crate::domain::access_control::{AccessType, UserRolePolicy};
 use crate::domain::repository::{AccessPolicyRepository, RoleRecord};
 use crate::domain::version::DomainError;
-use crate::infrastructure::sqlite_db::SharedSqliteConn;
+use crate::infrastructure::sqlite::sqlite_db::SharedSqliteConn;
 
 pub struct SqliteAccessPolicyRepository {
     conn: SharedSqliteConn,

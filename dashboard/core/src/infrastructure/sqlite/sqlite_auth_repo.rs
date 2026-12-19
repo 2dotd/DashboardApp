@@ -2,7 +2,7 @@ use rusqlite::{params, OptionalExtension};
 
 use crate::domain::repository::{AuthRepository, AuthUserRecord};
 use crate::domain::version::DomainError;
-use crate::infrastructure::sqlite_db::{current_ms, hash_password, SharedSqliteConn};
+use crate::infrastructure::sqlite::sqlite_db::{current_ms, hash_password, SharedSqliteConn};
 
 pub struct SqliteAuthRepository {
     conn: SharedSqliteConn,

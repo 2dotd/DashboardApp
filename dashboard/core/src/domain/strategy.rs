@@ -1,11 +1,9 @@
 use crate::domain::version::AppVersion;
 
-/// Strategy Pattern: chiến lược tự động sinh mã version mới khi app con upload build.
 pub trait VersionNumberingStrategy: Send + Sync {
     fn next_version(&self, existing: &[AppVersion], requested_semver: Option<&str>) -> String;
 }
 
-/// Chiến lược mặc định: v1 -> v2 -> v3 ... (tăng dần theo số build).
 pub struct AutoIncrementStrategy;
 
 impl VersionNumberingStrategy for AutoIncrementStrategy {
@@ -19,7 +17,6 @@ impl VersionNumberingStrategy for AutoIncrementStrategy {
     }
 }
 
-/// Chiến lược Semver + Build number: 1.1.0+1 -> 1.1.0+2 ...
 pub struct SemverBuildStrategy;
 
 impl VersionNumberingStrategy for SemverBuildStrategy {

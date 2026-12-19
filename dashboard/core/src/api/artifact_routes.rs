@@ -38,7 +38,6 @@ fn origin_of(headers: &HeaderMap, fallback: &str) -> String {
     format!("{proto}://{host}")
 }
 
-/// GET /api/artifacts — trả danh sách app con (published từ SQLite + runtime heartbeat)
 async fn list_remotes(State(state): State<AppState>, headers: HeaderMap) -> Response {
     let origin = origin_of(&headers, &state.fallback_origin);
     let now = now_ms();
@@ -127,7 +126,6 @@ async fn list_remotes(State(state): State<AppState>, headers: HeaderMap) -> Resp
         .into_response()
 }
 
-/// POST /api/artifacts/publish — artifact upload dist/, tự động sinh version mới trong SQLite
 async fn publish_artifact(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -158,7 +156,6 @@ async fn publish_artifact(
     }
 }
 
-/// POST /api/artifacts/register — đăng ký / heartbeat từ artifact chạy độc lập
 async fn register_artifact(
     State(state): State<AppState>,
     Json(input): Json<RegisterInput>,
@@ -208,7 +205,6 @@ async fn register_artifact(
     .into_response()
 }
 
-/// DELETE /api/artifacts/:name — xoá artifact
 async fn delete_artifact(
     State(state): State<AppState>,
     AxumPath(name): AxumPath<String>,
@@ -228,7 +224,6 @@ async fn delete_artifact(
     }
 }
 
-/// GET /api/admin/overview — dữ liệu cho trang /admin (artifacts, users, roles, policies)
 async fn admin_overview(State(state): State<AppState>, headers: HeaderMap) -> Response {
     if let Err(resp) = require_admin(&state, &headers) {
         return resp;
@@ -265,7 +260,6 @@ async fn admin_overview(State(state): State<AppState>, headers: HeaderMap) -> Re
         .into_response()
 }
 
-/// GET /api/artifacts/:name/versions
 async fn get_artifact_versions(
     State(state): State<AppState>,
     headers: HeaderMap,
@@ -278,7 +272,6 @@ async fn get_artifact_versions(
     }
 }
 
-/// POST /api/artifacts/:name/versions/:version/activate — chọn version chạy hiện tại
 async fn activate_artifact_version(
     State(state): State<AppState>,
     AxumPath((name, version)): AxumPath<(String, String)>,
@@ -292,7 +285,6 @@ async fn activate_artifact_version(
     }
 }
 
-/// DELETE /api/artifacts/:name/versions/:version — xoá 1 version của artifact
 async fn delete_artifact_version(
     State(state): State<AppState>,
     AxumPath((name, version)): AxumPath<(String, String)>,
