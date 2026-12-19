@@ -45,7 +45,7 @@ impl VersionState {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AppRecord {
+pub struct Artifact {
     pub name: String,
     pub label: String,
     pub exposed_module: String,
@@ -59,7 +59,7 @@ pub struct AppRecord {
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub struct AppVersion {
+pub struct ArtifactVersion {
     pub id: String,
     pub app_name: String,
     pub version: String,
@@ -71,11 +71,11 @@ pub struct AppVersion {
 }
 
 #[derive(Debug, Clone, Serialize)]
-pub struct AppWithVersions {
+pub struct ArtifactWithVersions {
     #[serde(flatten)]
-    pub app: AppRecord,
+    pub app: Artifact,
     pub entry: String,
-    pub versions: Vec<AppVersion>,
+    pub versions: Vec<ArtifactVersion>,
 }
 
 pub fn is_valid_app_name(name: &str) -> bool {

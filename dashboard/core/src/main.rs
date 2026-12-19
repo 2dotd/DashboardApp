@@ -9,10 +9,10 @@ use std::sync::{Arc, Mutex};
 
 use api::routes::{build_router, AppState};
 use domain::strategy::AutoIncrementStrategy;
-use infrastructure::sqlite::sqlite_access_policy_repo::SqliteAccessPolicyRepository;
-use infrastructure::sqlite::sqlite_auth_repo::SqliteAuthRepository;
+use infrastructure::sqlite::access_policy_repository_impl::AccessPolicyRepositoryImpl;
+use infrastructure::sqlite::auth_repository_impl::AuthRepositoryImpl;
 use infrastructure::sqlite::sqlite_db::open_sqlite_connection;
-use infrastructure::sqlite::sqlite_version_repo::SqliteVersionRepository;
+use infrastructure::sqlite::version_repository_impl::VersionRepositoryImpl;
 use service::access_control_service::AccessControlService;
 use service::commands::VersionService;
 
@@ -44,9 +44,9 @@ async fn main() {
     std::fs::create_dir_all(&remotes_dir).expect("Failed to create REMOTES_DIR");
 
     let db_conn = open_sqlite_connection(&db_path).expect("Failed to open SQLite registry.db");
-    let version_repo = Arc::new(SqliteVersionRepository::new(db_conn.clone()));
-    let auth_repo = Arc::new(SqliteAuthRepository::new(db_conn.clone()));
-    let access_policy_repo = Arc::new(SqliteAccessPolicyRepository::new(db_conn));
+    let version_repo = Arc::new(VersionRepositoryImpl::new(db_conn.clone()));
+    let auth_repo = Arc::new(AuthRepositoryImpl::new(db_conn.clone()));
+    let access_policy_repo = Arc::new(AccessPolicyRepositoryImpl::new(db_conn));
     let strategy = Arc::new(AutoIncrementStrategy);
     let service = Arc::new(VersionService::new(
         version_repo,
@@ -107,7 +107,7 @@ mod tests {
     #[test]
     fn lifecycle_publish_activate_delete() {
         let tmp = std::env::temp_dir().join(format!("core-test-{}", service::commands::now_ms()));
-        let repo = Arc::new(SqliteVersionRepository::open(&tmp.join("registry.db")).unwrap());
+        let repo = Arc::new(VersionRepositoryImpl::open(&tmp.join("registry.db")).unwrap());
         let service = VersionService::new(repo, Arc::new(AutoIncrementStrategy), tmp.clone());
 
         let (_, v1) = service.publish_build(sample_publish("remote_demo")).unwrap();
@@ -169,8 +169,8 @@ mod tests {
 
         let tmp = std::env::temp_dir().join(format!("acl-test-{}", service::commands::now_ms()));
         let db_conn = open_sqlite_connection(&tmp.join("registry.db")).unwrap();
-        let version_repo = Arc::new(SqliteVersionRepository::new(db_conn.clone()));
-        let policy_repo = Arc::new(SqliteAccessPolicyRepository::new(db_conn));
+        let version_repo = Arc::new(VersionRepositoryImpl::new(db_conn.clone()));
+        let policy_repo = Arc::new(AccessPolicyRepositoryImpl::new(db_conn));
         let version_service = VersionService::new(version_repo, Arc::new(AutoIncrementStrategy), tmp.clone());
         let access_service = AccessControlService::new(policy_repo);
 

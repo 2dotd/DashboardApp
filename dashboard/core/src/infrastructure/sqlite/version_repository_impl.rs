@@ -3,14 +3,14 @@ use std::path::Path;
 use rusqlite::{params, OptionalExtension};
 
 use crate::domain::repository::VersionRepository;
-use crate::domain::version::{AppRecord, AppVersion, DomainError, VersionState};
+use crate::domain::version::{Artifact, ArtifactVersion, DomainError, VersionState};
 use crate::infrastructure::sqlite::sqlite_db::{open_sqlite_connection, SharedSqliteConn};
 
-pub struct SqliteVersionRepository {
+pub struct VersionRepositoryImpl {
     conn: SharedSqliteConn,
 }
 
-impl SqliteVersionRepository {
+impl VersionRepositoryImpl {
     pub fn new(conn: SharedSqliteConn) -> Self {
         Self { conn }
     }
@@ -20,10 +20,10 @@ impl SqliteVersionRepository {
         Ok(Self::new(conn))
     }
 
-    fn row_to_app(row: &rusqlite::Row<'_>) -> rusqlite::Result<AppRecord> {
+    fn row_to_app(row: &rusqlite::Row<'_>) -> rusqlite::Result<Artifact> {
         let tags_json: String = row.get("tags_json")?;
         let tags: Vec<String> = serde_json::from_str(&tags_json).unwrap_or_default();
-        Ok(AppRecord {
+        Ok(Artifact {
             name: row.get("name")?,
             label: row.get("label")?,
             exposed_module: row.get("exposed_module")?,
@@ -37,10 +37,10 @@ impl SqliteVersionRepository {
         })
     }
 
-    fn row_to_version(row: &rusqlite::Row<'_>) -> rusqlite::Result<AppVersion> {
+    fn row_to_version(row: &rusqlite::Row<'_>) -> rusqlite::Result<ArtifactVersion> {
         let state_str: String = row.get("state")?;
         let count_i64: i64 = row.get("file_count")?;
-        Ok(AppVersion {
+        Ok(ArtifactVersion {
             id: row.get("id")?,
             app_name: row.get("artifact_name")?,
             version: row.get("version")?,
@@ -53,8 +53,8 @@ impl SqliteVersionRepository {
     }
 }
 
-impl VersionRepository for SqliteVersionRepository {
-    fn list_apps(&self) -> Result<Vec<AppRecord>, DomainError> {
+impl VersionRepository for VersionRepositoryImpl {
+    fn list_apps(&self) -> Result<Vec<Artifact>, DomainError> {
         let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
         let mut stmt = conn
             .prepare("SELECT * FROM artifacts ORDER BY label ASC")
@@ -69,14 +69,14 @@ impl VersionRepository for SqliteVersionRepository {
         Ok(out)
     }
 
-    fn get_app(&self, name: &str) -> Result<Option<AppRecord>, DomainError> {
+    fn get_app(&self, name: &str) -> Result<Option<Artifact>, DomainError> {
         let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
         conn.query_row("SELECT * FROM artifacts WHERE name = ?1", params![name], Self::row_to_app)
             .optional()
             .map_err(|e| DomainError::Storage(e.to_string()))
     }
 
-    fn list_versions(&self, app_name: &str) -> Result<Vec<AppVersion>, DomainError> {
+    fn list_versions(&self, app_name: &str) -> Result<Vec<ArtifactVersion>, DomainError> {
         let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
         let mut stmt = conn
             .prepare("SELECT * FROM artifact_versions WHERE artifact_name = ?1 ORDER BY created_at DESC")
@@ -91,7 +91,7 @@ impl VersionRepository for SqliteVersionRepository {
         Ok(out)
     }
 
-    fn get_version(&self, app_name: &str, version: &str) -> Result<Option<AppVersion>, DomainError> {
+    fn get_version(&self, app_name: &str, version: &str) -> Result<Option<ArtifactVersion>, DomainError> {
         let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
         conn.query_row(
             "SELECT * FROM artifact_versions WHERE artifact_name = ?1 AND version = ?2",
@@ -104,8 +104,8 @@ impl VersionRepository for SqliteVersionRepository {
 
     fn save_new_version_and_activate(
         &self,
-        app: &AppRecord,
-        version: &AppVersion,
+        app: &Artifact,
+        version: &ArtifactVersion,
     ) -> Result<(), DomainError> {
         let mut conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
         let tx = conn.transaction().map_err(|e| DomainError::Storage(e.to_string()))?;
@@ -197,7 +197,7 @@ impl VersionRepository for SqliteVersionRepository {
         tx.commit().map_err(|e| DomainError::Storage(e.to_string()))
     }
 
-    fn delete_version(&self, app_name: &str, version: &str) -> Result<AppVersion, DomainError> {
+    fn delete_version(&self, app_name: &str, version: &str) -> Result<ArtifactVersion, DomainError> {
         let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
         let existing = conn
             .query_row(

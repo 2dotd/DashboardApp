@@ -5,11 +5,11 @@ use crate::domain::repository::{AccessPolicyRepository, RoleRecord};
 use crate::domain::version::DomainError;
 use crate::infrastructure::sqlite::sqlite_db::SharedSqliteConn;
 
-pub struct SqliteAccessPolicyRepository {
+pub struct AccessPolicyRepositoryImpl {
     conn: SharedSqliteConn,
 }
 
-impl SqliteAccessPolicyRepository {
+impl AccessPolicyRepositoryImpl {
     pub fn new(conn: SharedSqliteConn) -> Self {
         Self { conn }
     }
@@ -33,7 +33,7 @@ impl SqliteAccessPolicyRepository {
     }
 }
 
-impl AccessPolicyRepository for SqliteAccessPolicyRepository {
+impl AccessPolicyRepository for AccessPolicyRepositoryImpl {
     fn list_roles(&self) -> Result<Vec<RoleRecord>, DomainError> {
         let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
         let mut stmt = conn

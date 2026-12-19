@@ -7,7 +7,7 @@ use sha2::{Digest, Sha256};
 
 use crate::domain::strategy::VersionNumberingStrategy;
 use crate::domain::version::{
-    is_valid_app_name, AppRecord, AppVersion, AppWithVersions, DomainError, VersionState,
+    is_valid_app_name, Artifact, ArtifactVersion, ArtifactWithVersions, DomainError, VersionState,
 };
 use crate::domain::repository::VersionRepository;
 
@@ -76,7 +76,7 @@ impl VersionService {
         format!("/artifacts/{app_name}/versions/{version}/mf-manifest.json")
     }
 
-    pub fn publish_build(&self, input: PublishBuildInput) -> Result<(AppRecord, AppVersion), DomainError> {
+    pub fn publish_build(&self, input: PublishBuildInput) -> Result<(Artifact, ArtifactVersion), DomainError> {
         let name = input.name.trim().to_string();
         if !is_valid_app_name(&name) {
             return Err(DomainError::InvalidAppName(name));
@@ -121,7 +121,7 @@ impl VersionService {
 
         let now = now_ms();
         let hash_hex = format!("{:x}", hasher.finalize());
-        let app = AppRecord {
+        let app = Artifact {
             name: name.clone(),
             label: input
                 .label
@@ -158,7 +158,7 @@ impl VersionService {
             updated_at: now,
         };
 
-        let ver = AppVersion {
+        let ver = ArtifactVersion {
             id: format!("{name}@{version_tag}"),
             app_name: name,
             version: version_tag,
@@ -173,7 +173,7 @@ impl VersionService {
         Ok((app, ver))
     }
 
-    pub fn activate_version(&self, app_name: &str, version: &str) -> Result<AppWithVersions, DomainError> {
+    pub fn activate_version(&self, app_name: &str, version: &str) -> Result<ArtifactWithVersions, DomainError> {
         let now = now_ms();
         self.repo.activate_version(app_name, version, now)?;
         self.get_app_with_versions(app_name, "")
@@ -197,7 +197,7 @@ impl VersionService {
         Ok(ok)
     }
 
-    pub fn list_apps_with_versions(&self, origin: &str) -> Result<Vec<AppWithVersions>, DomainError> {
+    pub fn list_apps_with_versions(&self, origin: &str) -> Result<Vec<ArtifactWithVersions>, DomainError> {
         let apps = self.repo.list_apps()?;
         let mut out = Vec::with_capacity(apps.len());
         for app in apps {
@@ -207,7 +207,7 @@ impl VersionService {
             } else {
                 format!("{origin}{}", Self::entry_path(&app.name, &app.active_version))
             };
-            out.push(AppWithVersions {
+            out.push(ArtifactWithVersions {
                 app,
                 entry,
                 versions,
@@ -220,7 +220,7 @@ impl VersionService {
         &self,
         app_name: &str,
         origin: &str,
-    ) -> Result<AppWithVersions, DomainError> {
+    ) -> Result<ArtifactWithVersions, DomainError> {
         let app = self
             .repo
             .get_app(app_name)?
@@ -231,7 +231,7 @@ impl VersionService {
         } else {
             format!("{origin}{}", Self::entry_path(&app.name, &app.active_version))
         };
-        Ok(AppWithVersions {
+        Ok(ArtifactWithVersions {
             app,
             entry,
             versions,

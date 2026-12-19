@@ -4,17 +4,17 @@ use crate::domain::repository::{AuthRepository, AuthUserRecord};
 use crate::domain::version::DomainError;
 use crate::infrastructure::sqlite::sqlite_db::{current_ms, hash_password, SharedSqliteConn};
 
-pub struct SqliteAuthRepository {
+pub struct AuthRepositoryImpl {
     conn: SharedSqliteConn,
 }
 
-impl SqliteAuthRepository {
+impl AuthRepositoryImpl {
     pub fn new(conn: SharedSqliteConn) -> Self {
         Self { conn }
     }
 }
 
-impl AuthRepository for SqliteAuthRepository {
+impl AuthRepository for AuthRepositoryImpl {
     fn authenticate(&self, email: &str, password: &str) -> Result<(String, AuthUserRecord), DomainError> {
         let conn = self.conn.lock().map_err(|e| DomainError::Storage(e.to_string()))?;
         let normalized = email.trim().to_lowercase();
